@@ -104,6 +104,8 @@ class PersistenceController: ObservableObject {
 
     func saveBook(_ book: Book, imageData: Data?) {
         guard storeLoadError == nil else { return }
+        let signpost = PerformanceSignposts.begin("CoreDataSaveBook")
+        defer { PerformanceSignposts.end("CoreDataSaveBook", signpost) }
         let context = container.viewContext
         let fetchRequest: NSFetchRequest<BookEntity> = BookEntity.fetchRequest()
         let identityPredicate: NSPredicate

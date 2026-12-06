@@ -15,6 +15,8 @@ struct CommonNetworkingImageDataLoading: ImageDataLoading {
     }
 
     func loadImageData(from url: URL) async throws -> Data {
-        try await fetcher.fetchData(for: url)
+        try await PerformanceSignposts.measureAsync("ImageLoad") {
+            try await fetcher.fetchData(for: url)
+        }
     }
 }

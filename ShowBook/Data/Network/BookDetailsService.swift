@@ -43,6 +43,8 @@ actor BookDetailsService: BookDetailsServing {
     private func fetch<T: Decodable & Sendable>(
         key: String, resource: String, editionsOffset: Int? = nil
     ) async throws -> T {
+        let signpost = PerformanceSignposts.begin("BookDetailsFetch")
+        defer { PerformanceSignposts.end("BookDetailsFetch", signpost) }
         try Task.checkCancellation()
         guard Self.validKey(key, resource: resource) else { throw BookDetailsError.invalidKey }
         var comp = URLComponents(string: "https://openlibrary.org")!

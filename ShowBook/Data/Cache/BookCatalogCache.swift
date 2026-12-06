@@ -45,20 +45,24 @@ final class BookCatalogCache {
     }
 
     func save(books: [Book], for title: String, offset: Int) {
-        let file = directory.appendingPathComponent(cacheKey(for: title, offset: offset))
-        let response = BooksResponse(docs: books)
-        if let data = try? JSONEncoder().encode(response) {
-            try? data.write(to: file, options: .atomic)
+        PerformanceSignposts.measure("CatalogCacheWrite") {
+            let file = directory.appendingPathComponent(cacheKey(for: title, offset: offset))
+            let response = BooksResponse(docs: books)
+            if let data = try? JSONEncoder().encode(response) {
+                try? data.write(to: file, options: .atomic)
+            }
         }
     }
 
     func load(for title: String, offset: Int) -> [Book]? {
-        let file = directory.appendingPathComponent(cacheKey(for: title, offset: offset))
-        guard let data = try? Data(contentsOf: file),
-              let response = try? JSONDecoder().decode(BooksResponse.self, from: data) else {
-            return nil
+        PerformanceSignposts.measure("CatalogCacheRead") {
+            let file = directory.appendingPathComponent(cacheKey(for: title, offset: offset))
+            guard let data = try? Data(contentsOf: file),
+                  let response = try? JSONDecoder().decode(BooksResponse.self, from: data) else {
+                return nil
+            }
+            return response.docs
         }
-        return response.docs
     }
 
     func clear() {

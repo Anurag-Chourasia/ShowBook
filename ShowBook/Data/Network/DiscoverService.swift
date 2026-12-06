@@ -28,6 +28,8 @@ actor DiscoverService: DiscoverServing {
         self.clock = clock
     }
     func load(_ category: DiscoverCategory, refresh: Bool = false) async throws -> DiscoverResult {
+        let signpost = PerformanceSignposts.begin("DiscoverLoad")
+        defer { PerformanceSignposts.end("DiscoverLoad", signpost) }
         let context = AppNetworking.context(session: session)
         let namespace = context.namespace
         let file = directory.appendingPathComponent(namespace + "-" + category.rawValue + ".json")

@@ -3,6 +3,8 @@ import CoreData
 extension PersistenceController {
     func fetchBooks() -> [Book] {
         guard storeLoadError == nil else { return [] }
+        let signpost = PerformanceSignposts.begin("CoreDataFetchBooks")
+        defer { PerformanceSignposts.end("CoreDataFetchBooks", signpost) }
         let context = container.viewContext
         let fetchRequest: NSFetchRequest<BookEntity> = BookEntity.fetchRequest()
         fetchRequest.predicate = userScopePredicate()
