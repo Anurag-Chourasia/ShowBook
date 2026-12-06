@@ -9,6 +9,7 @@ struct BookCoverPreview: View {
     let savedImage: Data?
     let title: String
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.appDI) private var appDI
     @State private var image: UIImage?
     @State private var loading = true
     @State private var sharing = false
@@ -56,7 +57,7 @@ struct BookCoverPreview: View {
                 defer { loading = false }
                 guard let url = LibraryCover.url(coverID) else { return }
                 do {
-                    let data = try await AppDI.shared.imageDataLoader.loadImageData(from: url)
+                    let data = try await appDI.imageDataLoader.loadImageData(from: url)
                     try Task.checkCancellation()
                     if let loaded = UIImage(data: data) {
                         image = loaded

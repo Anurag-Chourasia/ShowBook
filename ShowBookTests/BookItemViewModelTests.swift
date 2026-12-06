@@ -261,6 +261,7 @@ private final class DetailsURLProtocol: URLProtocol {
 }
 extension BookDetailsTests {
     func testServiceRequestsCachesAndMapsHTTPFailures() async throws {
+        BookDetailsService.clearDiskCache()
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [DetailsURLProtocol.self]
         let session = URLSession(configuration: configuration)

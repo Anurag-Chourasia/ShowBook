@@ -7,6 +7,7 @@
 
 import Foundation
 import Combine
+import UIComponentsKit
 
 class BookItemViewModel: ObservableObject {
     @Published var isLoading: Bool = true
@@ -16,7 +17,7 @@ class BookItemViewModel: ObservableObject {
 
     private var persistenceController: PersistenceController
     private var bookmarkRepository: any BookmarkRepositoryProtocol
-    private let bookmarkSave = BookmarkSaveRequest()
+    private let bookmarkSave: BookmarkSaveRequest
     private var bookItem: Book
     private var imageUrl: URL?
 
@@ -31,18 +32,20 @@ class BookItemViewModel: ObservableObject {
     init(
         item: Book,
         bookmarkRepository: (any BookmarkRepositoryProtocol)? = nil,
-        persistenceController: PersistenceController
+        persistenceController: PersistenceController,
+        imageDataLoader: (any ImageDataLoading)? = nil
     ) {
         self.persistenceController = persistenceController
         self.bookmarkRepository = bookmarkRepository ?? BookmarkRepositoryImpl(persistenceController: persistenceController)
         self.bookItem = item
         self.imageUrl = URL(string: "https://covers.openlibrary.org/b/id/\(item.coverI ?? 0)-M.jpg")
+        self.bookmarkSave = BookmarkSaveRequest(imageDataLoader: imageDataLoader)
         fetchInitialState()
     }
 
     #if DEBUG
     convenience init(item: Book) {
-        self.init(item: item, persistenceController: PersistenceController.inMemory())
+        self.init(item: item, bookmarkRepository: nil, persistenceController: PersistenceController.inMemory())
     }
     #endif
 
@@ -94,6 +97,11 @@ class BookItemViewModel: ObservableObject {
 final class BookmarkSaveRequest {
     private var generation = UUID()
     private var task: Task<Void, Never>?
+    private let imageDataLoader: (any ImageDataLoading)?
+
+    init(imageDataLoader: (any ImageDataLoading)? = nil) {
+        self.imageDataLoader = imageDataLoader
+    }
 
     deinit { task?.cancel() }
 
@@ -106,7 +114,8 @@ final class BookmarkSaveRequest {
     func download(from url: URL, completion: @escaping (Data?) -> Void) {
         task = Task {
             do {
-                let data = try await AppDI.shared.imageDataLoader.loadImageData(from: url)
+                let loader = imageDataLoader ?? CommonNetworkingImageDataLoading()
+                let data = try await loader.loadImageData(from: url)
                 completion(data)
             } catch {
                 completion(nil)

@@ -51,6 +51,8 @@ struct WheelPickerView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     WheelPickerView(selectedCountryIndex: .constant(0), country: ["India","USA","Nepal"])
 }
+#endif

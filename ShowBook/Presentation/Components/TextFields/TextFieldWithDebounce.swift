@@ -56,7 +56,7 @@ struct TextFieldWithDebounce: View {
     }
 }
 
-// Preview for testing
+#if DEBUG
 struct TextFieldWithDebounce_Previews: PreviewProvider {
     @State static private var debouncedText = ""
 
@@ -64,3 +64,4 @@ struct TextFieldWithDebounce_Previews: PreviewProvider {
         TextFieldWithDebounce(debouncedText: $debouncedText)
     }
 }
+#endif

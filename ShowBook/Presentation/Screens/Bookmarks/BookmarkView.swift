@@ -86,6 +86,8 @@ struct BookmarkView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack { BookmarkView(persistenceController: PersistenceController.inMemory()) }
 }
+#endif

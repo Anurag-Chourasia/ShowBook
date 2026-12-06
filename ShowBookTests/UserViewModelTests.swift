@@ -9,6 +9,7 @@ import XCTest
 import UIKit
 import SwiftUI
 import DesignTokensKit
+import AuthKit
 @testable import ShowBook
 import CoreData
 
@@ -110,6 +111,33 @@ final class UserViewModelTests: XCTestCase {
         viewModel.clearCloudAccount()
         XCTAssertFalse(viewModel.isLoggedIn)
         XCTAssertNil(UserDefaults.standard.string(forKey: "LoggedInUserEmail"))
+    }
+
+    func testCloudAccountLifecycleAndHelpers() {
+        var didSignOut = false
+        var didDelete = false
+        let user = AuthUser(id: UUID(), email: "test@example.com", firstName: "First", lastName: "Last", phone: "123")
+        viewModel.activateCloudAccount(user: user, session: nil, signOut: { didSignOut = true }, deleteAccount: { didDelete = true })
+        XCTAssertTrue(viewModel.isLoggedIn)
+        XCTAssertEqual(viewModel.currentUserEmail, "test@example.com")
+        XCTAssertNotNil(viewModel.authUser)
+
+        viewModel.retryCloudActivation()
+        XCTAssertTrue(viewModel.isLoggedIn)
+
+        viewModel.logout()
+        XCTAssertTrue(didSignOut)
+        viewModel.clearCloudAccount()
+        XCTAssertFalse(viewModel.isLoggedIn)
+
+        viewModel.activateCloudAccount(user: user, session: nil, signOut: { didSignOut = true }, deleteAccount: { didDelete = true })
+        viewModel.deleteAccount()
+        XCTAssertTrue(didDelete)
+        XCTAssertFalse(viewModel.isLoggedIn)
+
+        let newController = PersistenceController.inMemory()
+        viewModel.setUpPersistenceController(controller: newController)
+        XCTAssertFalse(viewModel.isLoggedIn)
     }
 }
 

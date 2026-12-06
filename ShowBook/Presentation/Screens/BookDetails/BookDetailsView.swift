@@ -13,7 +13,8 @@ struct BookDetailsView: View {
 
     init(book: Book, model: BookDetailsViewModel? = nil) {
         self.book = book
-        _model = StateObject(wrappedValue: model ?? AppDI.shared.makeBookDetailsViewModel(key: book.key))
+        let resolved = model ?? AppDIEnvironmentKey.defaultValue.makeBookDetailsViewModel(key: book.key)
+        _model = StateObject(wrappedValue: resolved)
     }
     var body: some View {
         ScrollView {
@@ -45,7 +46,7 @@ struct BookDetailsView: View {
                             EditionDetailsView(
                                 key: edition.key,
                                 title: edition.title,
-                                service: appDI.bookDetailsService
+                                viewModel: appDI.makeEditionDetailsViewModel(key: edition.key)
                             )
                         } label: {
                             SurfaceCard {

@@ -78,9 +78,13 @@ final class AppDI: ObservableObject {
     var fetchBookEditionsUseCase: any FetchBookEditionsUseCaseProtocol {
         FetchBookEditionsUseCase(repository: bookDetailsService)
     }
+
+    var fetchBookEditionUseCase: any FetchBookEditionUseCaseProtocol {
+        FetchBookEditionUseCase(repository: bookDetailsService)
+    }
 }
 
-private struct AppDIEnvironmentKey: EnvironmentKey {
+struct AppDIEnvironmentKey: EnvironmentKey {
     static let defaultValue: AppDI = .shared
 }
 
