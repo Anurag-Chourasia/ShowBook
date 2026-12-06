@@ -33,15 +33,15 @@ Filter Instruments Points of Interest by subsystem `com.showbook.app` and catego
 
 ## 2. Automated Simulator Baselines (`Scripts/test-performance.sh`)
 
-`ShowBookTests/PerformanceTests.swift` enforces repeatable XCTest `measure` benchmarks on `iPhone 11, OS=27.0`:
+`ShowBookTests/PerformanceTests.swift` enforces repeatable XCTest `measure` benchmarks on `iPhone 11, OS=27.0` (`arm64`, Xcode 27.1):
 
-| Benchmark | Workload |
-| :--- | :--- |
-| `testBookCatalogCacheThroughput` | Save & reload 100 `Book` records via `BookCatalogCache` |
-| `testBookmarkBatchPersistenceThroughput` | Delete, insert, save, and fetch 50 `BookEntity` rows in Core Data |
-| `testSearchResponseDecodingThroughput` | Decode 200-entry `BooksResponse` JSON payload |
-| `testBookDetailsAndEditionsDecodingThroughput` | Decode 50-entry `LibraryEditions` JSON payload |
-| `testSignpostIntervalsCompleteWithoutRegression` | Verify sync/async `OSSignposter` intervals complete cleanly |
+| Benchmark | Workload | Observed Baseline (`iPhone 11, iOS 27.0`) |
+| :--- | :--- | :--- |
+| `testBookCatalogCacheThroughput` | Save & reload 100 `Book` records via `BookCatalogCache` | **0.002s avg** (0.338s total test) |
+| `testBookmarkBatchPersistenceThroughput` | Delete, insert, save, and fetch 50 `BookEntity` rows in Core Data | **0.010s avg** (0.356s total test) |
+| `testSearchResponseDecodingThroughput` | Decode 200-entry `BooksResponse` JSON payload | **0.001s avg** (0.265s total test) |
+| `testBookDetailsAndEditionsDecodingThroughput` | Decode 50-entry `LibraryEditions` JSON payload | **< 0.001s avg** (~0.0001s steady state, 0.254s total test) |
+| `testSignpostIntervalsCompleteWithoutRegression` | Verify sync/async `OSSignposter` intervals complete cleanly | **0.001s** |
 
 Run locally:
 
