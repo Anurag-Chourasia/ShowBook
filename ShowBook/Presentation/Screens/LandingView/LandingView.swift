@@ -74,7 +74,6 @@ struct LandingView: View {
     private var navigationButtons: some View {
         HStack {
             Spacer()
-
             Button {
                 showingAuthSheet = true
             } label: {
@@ -86,14 +85,15 @@ struct LandingView: View {
                     .foregroundColor(\.white)
                     .cornerRadius(\.eight)
             }
-
             Spacer()
         }
         .padding(.bottom, \.p50)
     }
 }
 
+#if DEBUG
 #Preview {
     LandingView()
         .environmentObject(UserViewModel())
 }
+#endif
