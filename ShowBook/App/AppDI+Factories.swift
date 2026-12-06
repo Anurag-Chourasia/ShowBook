@@ -41,7 +41,8 @@ extension AppDI {
         BookItemViewModel(
             item: item,
             bookmarkRepository: bookmarkRepository,
-            persistenceController: persistenceController
+            persistenceController: persistenceController,
+            imageDataLoader: imageDataLoader
         )
     }
 
@@ -69,6 +70,14 @@ extension AppDI {
             fetchBookDetailsUseCase: fetchBookDetailsUseCase,
             fetchBookEditionsUseCase: fetchBookEditionsUseCase,
             service: bookDetailsService
+        )
+    }
+
+    @MainActor
+    func makeEditionDetailsViewModel(key: String) -> EditionDetailsViewModel {
+        EditionDetailsViewModel(
+            key: key,
+            fetchEditionUseCase: fetchBookEditionUseCase
         )
     }
 }

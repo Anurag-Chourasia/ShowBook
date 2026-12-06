@@ -20,6 +20,8 @@ struct CloudBookRoot: View {
         Group {
             if activatedIdentity == identity && userViewModel.isLoggedIn && userViewModel.currentUserUUID == user.id {
                 ContentView()
+                    .environment(\.userViewModel, userViewModel)
+                    .environmentObject(userViewModel)
             } else if let error = userViewModel.activationError {
                 VStack {
                     StoreLoadErrorRecoveryView(error: error, localization: localization) {

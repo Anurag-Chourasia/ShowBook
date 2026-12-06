@@ -6,25 +6,22 @@ import LocalizationKit
 struct EditionDetailsView: View {
     let key: String
     let title: String
-    var service: any BookDetailsServing
-    @State private var edition: LibraryEdition?
-    @State private var error: String?
-    @State private var loading = true
+    @StateObject private var viewModel: EditionDetailsViewModel
     @State private var reload = 0
 
-    init(key: String, title: String, service: (any BookDetailsServing)? = nil) {
+    init(key: String, title: String, viewModel: EditionDetailsViewModel) {
         self.key = key
         self.title = title
-        self.service = service ?? AppDI.shared.bookDetailsService
+        _viewModel = StateObject(wrappedValue: viewModel)
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: \.sixteen) {
-                Text(edition?.title ?? title).font(\.title).accessibilityAddTraits(.isHeader)
-                if loading { ProgressView { Text(\.loadingEdition) } }
-                if let error { Text(error); Button(\.retry) { reload += 1 } }
-                if let edition {
+                Text(viewModel.edition?.title ?? title).font(\.title).accessibilityAddTraits(.isHeader)
+                if viewModel.loading { ProgressView { Text(\.loadingEdition) } }
+                if let error = viewModel.error { Text(error); Button(\.retry) { reload += 1 } }
+                if let edition = viewModel.edition {
                     LibraryCover(coverID: edition.covers?.first(where: { $0 > 0 }), savedImage: nil)
                     field(\.published, edition.publish_date)
                     field(\.publisher, edition.publishers?.joined(separator: ", "))
@@ -42,14 +39,7 @@ struct EditionDetailsView: View {
         .navigationTitle(\.editionDetailsTitle).navigationBarTitleDisplayMode(.inline)
         .showBookTools()
         .task(id: reload) {
-            loading = true; error = nil
-            defer { loading = false }
-            do {
-                let result = try await service.edition(key: key)
-                try Task.checkCancellation()
-                edition = result
-            } catch is CancellationError { }
-            catch { if !Task.isCancelled { self.error = BookDetailsViewModel.message(error) } }
+            await viewModel.load()
         }
     }
 

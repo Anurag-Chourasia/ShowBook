@@ -114,7 +114,9 @@ class DashboardViewModel: ObservableObject {
         )
         return sorted
     }
+}
 
+extension DashboardViewModel {
     func performSearch() {
         cancelRequests()
         books = []

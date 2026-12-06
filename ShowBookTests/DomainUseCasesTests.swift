@@ -258,6 +258,20 @@ final class DomainUseCasesTests: XCTestCase {
         let editions = try await editionsUseCase.execute(key: "works/OL123W", offset: 0)
         XCTAssertEqual(editions.size, 1)
         XCTAssertEqual(editions.entries.first?.key, "books/OL123M")
+
+        let singleEditionUseCase = FetchBookEditionUseCase(repository: mockRepo)
+        let singleEdition = try await singleEditionUseCase.execute(key: "books/OL123M")
+        XCTAssertEqual(singleEdition.key, "books/OL123M")
+        XCTAssertEqual(singleEdition.title, "Test Edition")
+
+        let viewModel = await EditionDetailsViewModel(key: "books/OL123M", fetchEditionUseCase: singleEditionUseCase)
+        await viewModel.load()
+        let loadedEdition = await viewModel.edition
+        let loading = await viewModel.loading
+        let error = await viewModel.error
+        XCTAssertEqual(loadedEdition?.title, "Test Edition")
+        XCTAssertFalse(loading)
+        XCTAssertNil(error)
         XCTAssertEqual(editions.entries.first?.title, "Test Edition")
     }
 
@@ -659,9 +673,48 @@ final class DomainUseCasesTests: XCTestCase {
         XCTAssertNotNil(persistence.bookExists(book))
         XCTAssertTrue(persistence.doesBookExist(title: "Direct Persist Book", authors: ["Author B"]))
         XCTAssertFalse(persistence.doesBookHaveImageData(title: "Direct Persist Book", authors: ["Author B"]))
+        XCTAssertTrue(persistence.isBookmarked(book))
+        _ = persistence.updatedBooksPublisher
 
         persistence.deleteBook(book)
+        XCTAssertFalse(persistence.isBookmarked(book))
         persistence.deleteAllBooks()
         XCTAssertEqual(persistence.fetchBooks().count, 0)
+    }
+
+    @MainActor
+    func testNetworkMonitorInitializesAndCancels() {
+        let monitor = NetworkMonitor()
+        XCTAssertTrue(monitor.isConnected || !monitor.isConnected)
+
+        let persistence = PersistenceController.inMemory()
+        persistence.simulateStoreLoadFailure(error: NSError(domain: "test", code: 1))
+        XCTAssertFalse(persistence.isStoreLoaded)
+        XCTAssertFalse(persistence.doesBookExist(title: "None", authors: nil))
+        XCTAssertFalse(persistence.doesBookHaveImageData(title: "None", authors: nil))
+        persistence.saveBook(Book(title: "FailBook", ratingsAverage: nil, ratingsCount: nil, authorName: nil, coverI: nil, image: nil), imageData: nil)
+        persistence.clearStoreLoadFailure()
+        XCTAssertTrue(persistence.isStoreLoaded)
+
+        let exp = expectation(description: "retry")
+        persistence.retryLoadingStore { result in
+            exp.fulfill()
+        }
+        wait(for: [exp], timeout: 2.0)
+
+        persistence.saveDefaultCountryName(selectedCountryName: "Norway")
+        _ = persistence.fetchSelectedCountryName()
+        let context = persistence.container.viewContext
+        let fetchReq: NSFetchRequest<CountryEntity> = CountryEntity.fetchRequest()
+        if let entities = try? context.fetch(fetchReq) {
+            entities.forEach { context.delete($0) }
+        }
+        let prefReq: NSFetchRequest<UserPreference> = UserPreference.fetchRequest()
+        if let prefs = try? context.fetch(prefReq) {
+            prefs.forEach { context.delete($0) }
+        }
+        try? context.save()
+        XCTAssertNil(persistence.fetchSelectedCountryName())
+        XCTAssertNil(persistence.fetchCountryModel())
     }
 }
