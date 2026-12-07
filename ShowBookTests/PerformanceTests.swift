@@ -74,4 +74,30 @@ final class PerformanceTests: XCTestCase {
             XCTAssertEqual(response?.docs.count, 200)
         }
     }
+
+    func testBookDetailsAndEditionsDecodingThroughput() {
+        let editionSample = """
+        {"key":"/books/OL1M","title":"Edition","publishers":["ShowBook Press"],"publish_date":"2024","number_of_pages":320}
+        """
+        let entries = Array(repeating: editionSample, count: 50).joined(separator: ",")
+        let payload = "{\"size\":50,\"entries\":[\(entries)]}"
+        let data = Data(payload.utf8)
+        let decoder = JSONDecoder()
+
+        measure {
+            let editions = try? decoder.decode(LibraryEditions.self, from: data)
+            XCTAssertEqual(editions?.entries.count, 50)
+        }
+    }
+
+    func testSignpostIntervalsCompleteWithoutRegression() async {
+        let syncResult = PerformanceSignposts.measure("CatalogCacheRead") { 42 }
+        XCTAssertEqual(syncResult, 42)
+
+        let asyncResult = await PerformanceSignposts.measureAsync("DiscoverLoad") { "ready" }
+        XCTAssertEqual(asyncResult, "ready")
+
+        let state = PerformanceSignposts.begin("CoreDataSaveBook")
+        PerformanceSignposts.end("CoreDataSaveBook", state)
+    }
 }

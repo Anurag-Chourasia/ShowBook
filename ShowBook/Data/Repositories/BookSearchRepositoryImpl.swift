@@ -19,7 +19,9 @@ final class BookSearchRepositoryImpl: BookSearchRepositoryProtocol {
         offset: Int,
         completion: @escaping (Result<[Book], Error>) -> Void
     ) -> Task<Void, Never>? {
-        api.fetchBooks(title: title, offset: offset) { [cache] result in
+        let signpost = PerformanceSignposts.begin("BookSearch")
+        return api.fetchBooks(title: title, offset: offset) { [cache] result in
+            defer { PerformanceSignposts.end("BookSearch", signpost) }
             switch result {
             case .success(let books):
                 cache.save(books: books, for: title, offset: offset)

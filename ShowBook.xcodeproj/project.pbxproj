@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		C10100000000000000000002 /* CommonNetworkingImageDataLoading.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10100000000000000000001 /* CommonNetworkingImageDataLoading.swift */; };
+		C10500000000000000000002 /* PerformanceSignposts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10500000000000000000001 /* PerformanceSignposts.swift */; };
 		C10100000000000000000004 /* AppDI+Factories.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10100000000000000000003 /* AppDI+Factories.swift */; };
 		C10100000000000000000006 /* BookRootViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10100000000000000000005 /* BookRootViews.swift */; };
 		C10100000000000000000008 /* StoreLoadErrorRecoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10100000000000000000007 /* StoreLoadErrorRecoveryView.swift */; };
@@ -121,6 +122,7 @@
 		C10400000000000000000018 /* Persistence+Configuration.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10400000000000000000017 /* Persistence+Configuration.swift */; };
 		C10400000000000000000022 /* ShowBookUserSettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10400000000000000000021 /* ShowBookUserSettingsSheet.swift */; };
 		C10400000000000000000028 /* UserSettingsViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10400000000000000000027 /* UserSettingsViewTests.swift */; };
+		C10500000000000000000004 /* IncidentRecoveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10500000000000000000003 /* IncidentRecoveryTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -135,6 +137,7 @@
 
 /* Begin PBXFileReference section */
 		C10100000000000000000001 /* CommonNetworkingImageDataLoading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CommonNetworkingImageDataLoading.swift"; sourceTree = "<group>"; };
+		C10500000000000000000001 /* PerformanceSignposts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PerformanceSignposts.swift"; sourceTree = "<group>"; };
 		C10100000000000000000003 /* AppDI+Factories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppDI+Factories.swift"; sourceTree = "<group>"; };
 		C10100000000000000000005 /* BookRootViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookRootViews.swift"; sourceTree = "<group>"; };
 		C10100000000000000000007 /* StoreLoadErrorRecoveryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StoreLoadErrorRecoveryView.swift"; sourceTree = "<group>"; };
@@ -249,6 +252,7 @@
 		C10400000000000000000017 /* Persistence+Configuration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Persistence+Configuration.swift"; sourceTree = "<group>"; };
 		C10400000000000000000021 /* ShowBookUserSettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShowBookUserSettingsSheet.swift"; sourceTree = "<group>"; };
 		C10400000000000000000027 /* UserSettingsViewTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UserSettingsViewTests.swift"; sourceTree = "<group>"; };
+		C10500000000000000000003 /* IncidentRecoveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "IncidentRecoveryTests.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -336,6 +340,7 @@
 			isa = PBXGroup;
 			children = (
 				C10100000000000000000001 /* CommonNetworkingImageDataLoading.swift */,
+				C10500000000000000000001 /* PerformanceSignposts.swift */,
 				C10100000000000000000003 /* AppDI+Factories.swift */,
 				C10100000000000000000005 /* BookRootViews.swift */,
 				C10100000000000000000007 /* StoreLoadErrorRecoveryView.swift */,
@@ -688,6 +693,7 @@
 				818F519200EDD7B6C4BCBE40 /* LocalizationAndRTLJourneyTests.swift */,
 				342B8A8F2C727CB800EC41C8 /* BookmarkButtonViewModelTests.swift */,
 				C10400000000000000000027 /* UserSettingsViewTests.swift */,
+				C10500000000000000000003 /* IncidentRecoveryTests.swift */,
 			);
 			path = ShowBookTests;
 			sourceTree = "<group>";
@@ -931,6 +937,7 @@
 				C1040000000000000000000E /* Persistence+Books.swift in Sources */,
 				C10400000000000000000018 /* Persistence+Configuration.swift in Sources */,
 				C10400000000000000000022 /* ShowBookUserSettingsSheet.swift in Sources */,
+				C10500000000000000000002 /* PerformanceSignposts.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -954,6 +961,7 @@
 				342B8A8A2C71F97500EC41C8 /* UserViewModelTests.swift in Sources */,
 				680000000000000000000031 /* DomainUseCasesTests.swift in Sources */,
 				C10400000000000000000028 /* UserSettingsViewTests.swift in Sources */,
+				C10500000000000000000004 /* IncidentRecoveryTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

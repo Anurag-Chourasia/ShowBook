@@ -55,7 +55,8 @@ xcrun xcodebuild test -project ShowBook.xcodeproj -scheme ShowBook \
     -only-testing:ShowBookTests/DiscoverServiceTests \
     -only-testing:ShowBookTests/UserSettingsViewTests \
     -only-testing:ShowBookTests/AccessibilityJourneyTests \
-    -only-testing:ShowBookTests/LocalizationAndRTLJourneyTests
+    -only-testing:ShowBookTests/LocalizationAndRTLJourneyTests \
+    -only-testing:ShowBookTests/IncidentRecoveryTests
 
 # 4. Governance Coverage Gate
 echo "--> Verifying governance coverage thresholds (Domain/Data >= 85%, ViewModels >= 80%)..."
