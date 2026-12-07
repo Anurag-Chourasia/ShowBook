@@ -1,82 +1,70 @@
-# AuthKit integration — 31 October 2026
+# AuthKit Integration & Identity Architecture
 
-AuthKit and AuthKitUI 0.2.3 are linked to the app target. AppAuthGate owns auth
-observation at the app root; each bundle has a distinct Keychain session key and
-callback scheme. The client-public Supabase URL and publishable key are in Info.plist.
-No test account email/password or service-role key is included.
+`AuthKit`, `AuthKitUI`, and `AuthKitSupabase` (`0.27.1`, pinned in
+[`Scripts/dependencies.json`](../Scripts/dependencies.json)) are linked to the `ShowBook` app target. `AppAuthGate` owns
+authentication observation at the app root ([`ShowBook/App/ShowBookApp.swift`](../ShowBook/App/ShowBookApp.swift)), with
+`AuthKitSupabase` (`SupabaseBackendFactory.make`) confined strictly to
+[`ShowBook/App/AppDI.swift`](../ShowBook/App/AppDI.swift).
 
-Email/password login and signup are enabled. Account provides local-only sign-out.
-Password recovery routes before normal authenticated content. AuthGate rejects
-callbacks whose scheme, host or path differs from this app's configured endpoint.
+---
 
-Google and GitHub are enabled in Supabase (verified via the public auth settings API).
-AUTH_PROVIDERS is google,github; Apple remains disabled pending developer setup.
-The following exact callback URLs are allowlisted in Supabase:
+## 1. Configuration & Secret Hygiene
 
-- mytv-auth://auth/callback
-- showbook-auth://auth/callback
-- motivationdaily-auth://auth/callback
+- Build-time Supabase endpoint values (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`) are declared in
+  [`ShowBook/Configuration/Config.xcconfig`](../ShowBook/Configuration/Config.xcconfig) and resolved into
+  [`ShowBook/Info.plist`](../ShowBook/Info.plist) via `$(SUPABASE_URL)` and `$(SUPABASE_PUBLISHABLE_KEY)`.
+- Local developer overrides belong in gitignored `ShowBook/Configuration/Secrets.xcconfig` (copied from
+  [`ShowBook/Configuration/Secrets.xcconfig.template`](../ShowBook/Configuration/Secrets.xcconfig.template)).
+- No `service_role` keys, JWTs, test credentials, or raw publishable keys are embedded in source code or documentation.
+- Each bundle and environment isolates Keychain sessions (`com.anurag.demo.ShowBook.supabase.session` for production;
+  `.supabase.staging.session` for staging) and enforces exact callback allowlisting (`showbook-auth://auth/callback`).
 
-Provider configuration requires a signed-in Supabase dashboard plus OAuth credentials
-from Google Cloud, GitHub and Apple Developer. A publishable key cannot change it.
+---
 
-ShowBook binds its existing bookmark email namespace only after cloud authentication;
-legacy local credentials are not uploaded or automatically converted into cloud accounts.
-MyTV/Motivation Daily favourites remain local device data; account-specific cloud sync
-is outside this integration. Production authentication cannot be bypassed. Motivation
-Daily's existing Debug-only -UITestMode feature journeys run with offline fixtures.
+## 2. Sign-In Flows, Providers & Guideline 4.8 Compliance
 
-Validation: all three Debug simulator builds passed using isolated source copies
-(byte-identical production sources), exact dependency pins verified. Live AuthKit
-sign-in/session/refresh/local-sign-out tests passed. Motivation Daily's Back-button
-UI journey passed. ShowBook account-scope/logout unit tests passed.
+- Email/password sign-in, sign-up, and password recovery are enabled; recovery routes before normal authenticated
+  content.
+- `AuthGate` rejects deep-link callbacks whose scheme, host, or path differs from `AUTH_CALLBACK_URL`.
+- `ShowBookUserSettingsSheet` wraps `AuthKitUI.UserSettingsSheet` to provide local-only sign-out, password reset,
+  profile updates, and Guideline 5.1.1(v) account deletion.
+- `AUTH_PROVIDERS` is configured as `google,github`, while Sign in with Apple remains disabled on the backend pending
+  Apple Developer Team/Services/Key enrollment. Accordingly, `AUTHKIT_ENABLED` remains `<false/>` in Release
+  `Info.plist` until Sign in with Apple backend credentials are provisioned or `AUTH_PROVIDERS` is restricted to
+  email/password (see
+  [`Docs/ADR_002_Social_Login_Distribution_Readiness.md`](ADR_002_Social_Login_Distribution_Readiness.md) and
+  [`Docs/ADR_003_Backend_Environments_and_Cross_User_Authorization.md`](ADR_003_Backend_Environments_and_Cross_User_Authorization.md)).
 
-The apps are installed on iPhone 11 / iOS 27.0 for manual testing. Host integration changes are tracked on the milestone completion branch.
-The app dependency record pins AuthKit 0.2.5.
+---
 
-Google/GitHub browser sign-in and email recovery still require end-to-end simulator validation.
+## 3. Developer-First Launch & Showcase Mode
 
-Account now offers Reset password with the account email prefilled, plus Sign out.
-Forgot password requests a recovery link while signed out. The email link opens the
-new-password/confirmation form on the requesting device. Google/GitHub are enabled.
+- In `#if DEBUG` builds, [`AppLaunchView`](../ShowBook/Developer/AppLaunchView.swift) opens
+  [`DeveloperSettingsView`](../ShowBook/Developer/DeveloperSettingsView.swift) unless launched with `-Showcase`
+  (`ShowBook Showcase` scheme), in which case it boots directly into the credential-free offline Showcase flow with
+  [`ShowcaseBadgeView`](../ShowBook/Developer/ShowcaseBadgeView.swift).
+- `Authentication · AuthKit` defaults off (`developer.authentication`). Toggling it off preserves stored Keychain
+  session tokens while
+  [`UserViewModel.clearCloudAccount()`](../ShowBook/Presentation/ViewModels/UserViewModel+CloudAccount.swift) clears
+  active view-model identity so local mode never accesses cloud bookmarks.
+- Release builds ignore all `developer.*` preferences and read exclusively from `Info.plist` (`AUTHKIT_ENABLED`).
 
-## Developer-first launch and auth rollout — 1 November 2026
+---
 
-ShowBook Debug opens Developer settings before AuthKit/session restoration.
-Authentication · AuthKit defaults off (developer.authentication). Open ShowBook
-applies the selected flag. Shake to reopen settings and Apply and close to remount
-the app with the changed configuration. Turning it off preserves the cloud session.
-Release ignores developer preferences and reads only bundled AUTHKIT_ENABLED,
-currently false. Production rollout must deliberately enable that setting.
+## 4. UUID Bookmark Migration & Safe Local Account Linking
 
-With AuthKit off, ShowBook retains its local-account flow. Cloud identity is cleared
-from the view model before legacy screens mount; stored Supabase tokens are retained.
-
-Validation: targeted AuthenticationFlagTests passed; signed Debug and Release
-simulator builds passed. Manually checked developer-first launch, AuthKit-on
-sign-in route and AuthKit-off existing content route on iPhone 11 / iOS 27.0.
-Logs: /tmp/showbook-developer-flag-test.log and /tmp/showbook-developer-flag-release.log.
-
-## UUID Bookmark Migration and Safe Local Account Linking — 3 November 2026
-
-ShowBook transitions bookmark ownership from mutable email strings to stable user UUIDs
-introduced in the ShowBookV5 Core Data model:
-
-- **Entity Updates**: `userUUID: UUID?` is added to both `BookEntity` and `UserEntity`.
-  Lightweight migration preserves all existing records (`BookEntity` and `UserEntity`) from
-  previous schema versions (`ShowBook`, `ShowBookV2`, `ShowBookV3`, `ShowBookV4`).
-- **Explicit Local-Account Linking**: When a user signs in via cloud authentication, any matching
-  local account record (`UserEntity` matching the authenticated email) is explicitly linked to the
-  cloud UUID. Legacy `passwordHash` and local credentials are preserved intact, enabling seamless
-  fallback if the developer authentication flag is switched back to local mode.
-- **Transactional Migration & Rollback**: Bookmark migration (`PersistenceController.migrateBookmarks`)
-  assigns the user's UUID to matching email bookmarks in an isolated transaction. In-flight errors
-  automatically roll back mutations. Explicit rollback (`PersistenceController.rollbackBookmarkMigration`)
-  is supported to unbind UUIDs while preserving all bookmark contents and email attributes.
-- **User Scoping**: Queries and bookmark mutations scope by `userUUID` when present, with fallback to
-  `email` for legacy records (`userUUID == currentUUID OR (userUUID == nil AND email == currentUserEmail)`).
-  This ensures strict account isolation across switching accounts and preserves access across email changes.
-- **Recoverable Store-Load Failures**: Persistent store loading captures errors in `PersistenceController.storeLoadError`
-  and presents a recoverable `StoreLoadErrorRecoveryView` in `ShowBookApp`. The app avoids calling `fatalError`
-  or automatically deleting the underlying SQLite database file.
-
+ShowBook scopes Core Data bookmarks by stable user UUIDs (`ShowBookV5` through `ShowBookV7.xcdatamodel`, documented in
+[`Docs/ADR_001_Core_Data_Persistence_and_Migration.md`](ADR_001_Core_Data_Persistence_and_Migration.md)):
+- **Entity Attributes**: `userUUID: UUID?` and `ownerID: String?` on `BookEntity` and `UserPreference`, preserving
+  existing records from `ShowBook` through `ShowBookV6` via lightweight migration.
+- **Explicit Local-Account Linking**:
+  [`PersistenceController.activateCloudIdentity(email:uuid:save:)`](../ShowBook/Data/Persistence/Persistence+Migration.swift)
+  claims unowned matching-email bookmarks transactionally without overwriting legacy `passwordHash` credentials or
+  reassigning rows owned by a different `userUUID`.
+- **Transactional Rollback**: Migration errors trigger `context.rollback()` before propagating, leaving
+  `LoggedInUserUUID` unpublished until commit succeeds. Explicit rollback is available via
+  `PersistenceController.rollbackBookmarkMigration(forUUID:in:)`.
+- **Recoverable Store Loading**: [`PersistenceController`](../ShowBook/Data/Persistence/Persistence.swift) surfaces
+  persistent store open failures via `storeLoadError` to
+  [`StoreLoadErrorRecoveryView`](../ShowBook/App/StoreLoadErrorRecoveryView.swift) without deleting SQLite files or
+  calling `fatalError`.

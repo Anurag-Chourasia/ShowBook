@@ -1,248 +1,242 @@
-# ShowBook 📚
+# ShowBook
 
-A modern, production-grade SwiftUI book discovery application exploring reactive search state, Core Data schema versioning, caller-owned network cancellation, and strict dependency injection.
+A SwiftUI iOS book discovery application built with **Clean Architecture + MVVM**, Swift 6 strict concurrency, Core Data
+schema versioning (`ShowBookV1`–`ShowBookV7`), caller-owned request cancellation, and explicit root dependency injection
+(`AppDI`).
 
 ![Platform](https://img.shields.io/badge/Platform-iOS%2017.0%2B-blue)
-![Swift](https://img.shields.io/badge/Swift-5.9%20%2F%206.0-orange)
+![Swift](https://img.shields.io/badge/Swift-6-orange)
 ![Toolchain](https://img.shields.io/badge/Xcode-27.1-purple)
 ![CI](https://img.shields.io/badge/CI-Passing-brightgreen)
-![Release](https://img.shields.io/badge/Release-v1.0.0-blueviolet)
+![Release](https://img.shields.io/badge/Release-v1.0-blueviolet)
 ![License](https://img.shields.io/badge/License-MIT-lightgrey)
 
-Built by [Anurag Chourasia](https://github.com/Anurag-Chourasia), iOS Engineer. ShowBook interfaces with the public Open Library API to provide catalog browsing, multi-category exploration, paginated work/edition details, local multi-account management, per-account bookmarks, adaptive layouts, and native artwork sharing.
+ShowBook integrates with the Open Library API to deliver debounced catalog search, curated Discover categories,
+paginated work and edition inspection, local and opt-in cloud-linked per-user bookmarks, RTL and Dynamic Type support
+(`en`, `fr`, `ar`), and offline stale-cache fallback.
 
 ---
 
-## 1. Executive Summary & Product Vision
+## 1. Quick Demo / Showcase Launch
 
-ShowBook serves as a reference implementation for complex, real-world iOS client architecture. Rather than relying on untestable singletons or naive network calls, the application demonstrates:
-- **Clean Persistence Boundaries (IOS-71)**: Full constructor injection of `PersistenceController` from the application composition root, completely eliminating shared singleton pollution and enabling isolated in-memory unit testing.
-- **Request Identity & Caller-Owned Cancellation (IOS-70)**: Search and metadata requests carry discrete identities and caller-owned cancellation handles, guaranteeing that out-of-order or superseded network responses never corrupt the visible UI state.
-- **Account-Owned Bookmarks & Migration (IOS-69, IOS-72)**: Versioned Core Data schema (`ShowBookV4`) with cryptographically salted PBKDF2-HMAC-SHA256 password hashing and isolated account bookmark partitions.
-- **Showcase Developer Engine**: Includes dedicated `ShowBook Showcase` scheme booting credential-free directly into offline, curated fixture catalogs for zero-latency testing.
+ShowBook ships a dedicated **`ShowBook Showcase`** Xcode scheme
+(`ShowBook.xcodeproj/xcshareddata/xcschemes/ShowBook Showcase.xcscheme`) that launches directly into a credential-free
+offline fixture catalog without requiring network access, Supabase credentials, or manual setup.
+
+### Launch from Xcode
+1. Open `ShowBook.xcodeproj` in **Xcode 27.1**.
+2. Select the **`ShowBook Showcase`** scheme and an **iPhone 11 (iOS 27.0)** simulator.
+3. Run (`Cmd+R`). The scheme passes `-Showcase`, which triggers `AppRuntime.isShowcaseLaunch` in
+   [`ShowBook/Developer/AppRuntime.swift`](ShowBook/Developer/AppRuntime.swift), bypasses the debug launch gate in
+   [`ShowBook/Developer/AppLaunchView.swift`](ShowBook/Developer/AppLaunchView.swift), and mounts
+   [`ShowcaseBadgeView`](ShowBook/Developer/ShowcaseBadgeView.swift).
+
+### Launch from Terminal (`iPhone 11`, `iOS 27.0`)
+```bash
+export DEVELOPER_DIR="/Applications/Xcode 27.1.app/Contents/Developer"
+
+# 1. Stage offline developer fixtures from Submodules/AppStubData
+bash Scripts/copy-developer-fixtures.sh
+
+# 2. Boot the pinned simulator and build the Showcase scheme
+xcrun simctl boot "iPhone 11" || true
+xcrun xcodebuild build \
+  -project ShowBook.xcodeproj \
+  -scheme "ShowBook Showcase" \
+  -destination "platform=iOS Simulator,name=iPhone 11,OS=27.0" \
+  -derivedDataPath /tmp/ShowBookShowcaseDerived \
+  -onlyUsePackageVersionsFromResolvedFile \
+  -disableAutomaticPackageResolution \
+  -scmProvider system CODE_SIGNING_ALLOWED=NO
+
+# 3. Install and launch directly into Showcase mode
+xcrun simctl install "iPhone 11" \
+  /tmp/ShowBookShowcaseDerived/Build/Products/Debug-iphonesimulator/ShowBook.app
+xcrun simctl launch "iPhone 11" com.anurag.demo.ShowBook -Showcase
+```
+
+### What the Showcase Tour Covers
+- **Curated Search & Discover**: Instant offline book search and Discover categories backed by `ShowcaseStubProtocol`
+  fixtures.
+- **Work & Edition Inspection**: Navigate into `BookDetailsView` and `EditionDetailsView` with paginated editions and
+  cover previews.
+- **Per-Account Bookmarks**: Toggle and persist bookmarks inside Core Data (`ShowBookV7`) scoped per active user
+  profile.
+- **Runtime Diagnostics (Debug-Only)**: Tap the Showcase banner (`ShowcaseBadgeView`) or shake the simulator to open
+  `DeveloperSettingsView` and toggle scenarios (`success`, `showcase`, `empty`, `offline`), appearance, or auth mode.
+
+> **Release Binary Stripping Guarantee**: All Showcase hooks, `DeveloperSettingsView`, `DeveloperFixtures`, and
+> `developer.*` keys are compiled under `#if DEBUG` and verified absent from Release builds by
+> [`Scripts/check_release_developer_ui.py`](Scripts/check_release_developer_ui.py) and
+> [`Scripts/verify-snapshot-boundary.py`](Scripts/verify-snapshot-boundary.py).
 
 ---
 
-## 2. Architecture & Design Principles
+## 2. Architecture & Folder Structure
 
-ShowBook follows **Clean Architecture + MVVM** with strict layer decoupling and centralized root composition:
+ShowBook enforces **Clean Architecture + MVVM** with unidirectional dependencies and a single composition root
+(`AppDI`):
 
 ```mermaid
 flowchart TD
-    AppLaunch["ShowBookApp / AppLaunchView<br/>(App Composition Root)"] --> RootDI["PersistenceController & UserViewModel<br/>(Root Constructor Injection)"]
-    RootDI --> Features["Feature Presentation Views<br/>(SwiftUI + ViewModels)"]
-    
-    subgraph PresentationLayer ["Presentation Layer"]
-        Dashboard["DashboardView & ViewModel<br/>(Debounced Search & Pagination)"]
-        Discover["DiscoverView & DiscoverService<br/>(Category Curation & Sorting)"]
-        BookDetails["BookDetailsView & ViewModel<br/>(Edition Paging & Cover Studio)"]
-        Bookmarks["BookmarkView & BookmarkViewModel<br/>(Per-Account Reading Lists)"]
-        Settings["DeveloperSettingsView & Menu<br/>(Runtime Diagnostics & Appearance)"]
-    end
-    
-    subgraph DomainLayer ["Domain Layer (Pure Foundation)"]
-        BookModels["Book, Doc, Author, Edition<br/>(Decodable, Sendable Entities)"]
-        CategoryContracts["Category & Search Contracts"]
-        AccountDomain["Account & Credential Rules"]
-    end
-    
-    subgraph DataInfrastructureLayer ["Data & Infrastructure Layer"]
-        NetworkAdapter["NetworkClass<br/>(Callback Adapter with Request Identity & Cancellation)"]
-        DiscoverActor["DiscoverService Actor<br/>(Disk Cache Snapshots: Caches/Discover-v2)"]
-        DetailsActor["BookDetailsService Actor<br/>(In-Memory Bounded LRU Cache)"]
-        CoreDataStack["PersistenceController<br/>(Core Data Stack: ShowBookV4)"]
+    App["ShowBookApp / AppLaunchView<br/>(App Composition Root)"] --> DI["AppDI & AppDI+Factories<br/>(Explicit Dependency Wiring)"]
+    DI --> Pres["Presentation Layer<br/>(Screens, Components, ViewModels)"]
+
+    subgraph PresentationLayer ["Presentation Layer (ShowBook/Presentation/)"]
+        Screens["Screens: Dashboard, Discover, BookDetails,<br/>EditionDetails, Bookmarks, UserSettings"]
+        ViewModels["ViewModels: Dashboard, Discover, BookDetails,<br/>EditionDetails, Bookmark, User"]
+        Components["Components: BookItem, BookmarkButton,<br/>TextFieldWithDebounce, WheelPickerView"]
     end
 
-    Features --> PresentationLayer
+    subgraph DomainLayer ["Domain Layer (ShowBook/Domain/)"]
+        Entities["Entities: Book, LibraryWork, LibraryEdition,<br/>DiscoverEntities, CountryModel, BookDetailsError"]
+        UseCases["UseCases: SearchBooks, FetchDiscoverCategory,<br/>FetchBookDetails/Editions/Edition, Bookmarks"]
+        Protocols["Repository Protocols: BookSearch, Discover,<br/>BookDetails, Bookmark, UserPreference"]
+    end
+
+    subgraph DataLayer ["Data Layer (ShowBook/Data/)"]
+        Repos["Repositories: BookSearchRepositoryImpl,<br/>BookmarkRepositoryImpl, UserPreferenceRepositoryImpl"]
+        Net["Network: NetworkClass, BookDetailsService,<br/>DiscoverService, NetworkMonitor"]
+        Cache["Cache: BookCatalogCache (BookCatalogCache-v1)"]
+        CoreData["Persistence: PersistenceController (ShowBookV7.xcdatamodel)"]
+    end
+
+    Pres --> PresentationLayer
     PresentationLayer --> DomainLayer
-    PresentationLayer --> DataInfrastructureLayer
-    DataInfrastructureLayer --> DomainLayer
+    Repos --> Protocols
+    Net --> Protocols
+    DataLayer --> DomainLayer
 ```
 
-### Layer Breakdown:
-1. **Presentation Layer (`ShowBook/View/`, `ShowBook/ViewModel/`)**:
-   - Built entirely in SwiftUI with unidirectional data flow.
-   - ViewModels encapsulate state, input validation, debounced queries, and error mapping.
-   - Implements standardized accessibility identifiers across all actionable elements for reliable automated UI test execution.
-2. **Domain Layer (`ShowBook/Model/`)**:
-   - Pure Swift business models (`Book`, `Doc`, `Author`, `Subject`, `Edition`) independent of UI frameworks.
-   - Decoupled from transport frameworks; JSON decoding maps directly to immutable value types.
-3. **Data & Infrastructure Layer (`ShowBook/DataBase/`, `ShowBook/Discover/`, `ShowBook/BookDetails/`)**:
-   - `PersistenceController`: Encapsulates Core Data setup, schema migration, and background context management.
-   - `DiscoverService`: Actor-isolated service maintaining 24-hour disk cache snapshots under `Caches/Discover-v2`.
-   - `BookDetailsService`: Actor-isolated service managing edition pagination and bounded LRU in-memory caching.
-4. **Composition Root (`ShowBook/View/ShowBookApp.swift`)**:
-   - Instantiates `PersistenceController` at the application entry point.
-   - Replaces implicit `PersistenceController.shared` singletons with explicit constructor injection throughout the entire view hierarchy.
+### Live Source Layout
+- **`ShowBook/App/`**: Composition root and lifecycle (`ShowBookApp.swift`, `AppDI.swift`, `AppDI+Factories.swift`,
+  `BookRootViews.swift`, `CommonNetworkingImageDataLoading.swift`, `PerformanceSignposts.swift`,
+  `StoreLoadErrorRecoveryView.swift`).
+- **`ShowBook/Domain/`**: Pure Foundation business contracts (`Entities/`, `Repositories/`, `UseCases/BookDetails/`,
+  `UseCases/Bookmark/`, `UseCases/Dashboard/`, `UseCases/Discover/`). Zero UI framework imports.
+- **`ShowBook/Data/`**: Concrete implementations (`Repositories/`, `Network/`, `Cache/`, `Persistence/` with
+  `ShowBook.xcdatamodeld` versions `ShowBook` through `ShowBookV7`).
+- **`ShowBook/Presentation/`**: SwiftUI screens, atomic components, and `@MainActor` ViewModels (`Screens/`,
+  `Components/`, `ViewModels/`). Uses Swift KeyPath syntax for `DesignTokensKit` and `LocalizationKit`.
+- **`ShowBook/Developer/`**: `#if DEBUG`-isolated runtime overrides, `ShowcaseBadgeView`, `DeveloperSettingsView`, and
+  `AppLaunchView`.
+- **`ShowBook/Configuration/`**: Build-time Supabase configuration (`Config.xcconfig`, `Secrets.xcconfig.template`,
+  gitignored `Secrets.xcconfig`) resolved into `ShowBook/Info.plist` via `$(SUPABASE_URL)` and
+  `$(SUPABASE_PUBLISHABLE_KEY)`.
 
 ---
 
 ## 3. Shared SPM Package Integration
 
-ShowBook integrates 8 shared Swift Packages to enforce architectural consistency and code reuse:
+ShowBook pins **9 shared Swift Packages** in [`Scripts/dependencies.json`](Scripts/dependencies.json) (plus the
+`Submodules/AppStubData` test/debug fixture submodule):
 
-| Package | Integration Role | Host Ingestion Seam |
-|---|---|---|
-| **DesignTokensKit** (`v1.22.3`) | Brand palette (`BrandPalette.showBook`), spacing, typography, and SF Symbols. | `ShowBook/View/Book Item/`, `ShowBook/Discover/` |
-| **UIComponentsKit** (`v1.9.0`) | Composable `CatalogTile`, `SurfaceCard`, `StateMessage`, and `TokenButtonStyle`. | `ShowBook/View/DashBoardView.swift`, `CatalogTile` |
-| **AuthKit & AuthKitUI** (`v0.8.0`) | Authentication state machine, registration, and `AccountToolbarItem`. | `ShowBook/View/Content View/ContentView.swift` |
-| **FoundationKit** (`v0.2.0`) | System clock abstractions (`AppClock`) and deterministic formatting. | `ShowBook/DataBase/Persistence/Persistence.swift` |
-| **LocalisationKit** (`v0.8.1`) | Centralized string catalogs (`.xcstrings`) across en, fr, and ar. | Throughout all presentation views and ViewModels |
-| **CommonNetworkingKit** (`v2.0.0`) | Core HTTP transport client and privacy-redacting HTTP logging. | `ShowBook/Model/NetworkClass.swift` |
-| **DeveloperProfileKit** (`v1.2.0`) | "Know Your Developer" bio, credits, and verified outbound portfolio links. | Accessible via navigation drawer menu |
-| **AppStubData** (`v1.0.0`) | Offline fixture catalogs (`showbook-developer-responses.json`) for Debug and Showcase. | `ShowBook/Developer/AppRuntime.swift` |
-| **SnapshotTestingKit** (`v1.0.3`) | Tri-mode visual regression testing against pinned iOS simulator targets. | `ShowBookTests/BookCatalogRenderingTests.swift` |
-
----
-
-## 4. Scripts, Tooling & Automation Catalog
-
-All repository tooling is organized under `Scripts/`:
-
-| Script | Purpose & Rationale | Local Execution Command |
-|---|---|---|
-| `bootstrap.sh` | Sets up submodules, checks private dependency access, and reproduces clean simulator build. | `bash Scripts/bootstrap.sh` |
-| `check_design_tokens.py` | Scans codebase ensuring zero raw hex/RGB colors and full tokenization. | `python3 Scripts/check_design_tokens.py` |
-| `check_release_developer_ui.py` | Asserts developer menus, debug fixtures, and test hooks are excluded from Release binaries. | `python3 Scripts/check_release_developer_ui.py` |
-| `copy-developer-fixtures.sh` | Synchronizes static offline JSON catalogs from `AppStubData` into test bundles. | `bash Scripts/copy-developer-fixtures.sh` |
-| `lint.sh` | Executes SwiftLint with strict compiler warnings-as-errors policy. | `bash Scripts/lint.sh` |
-| `test-fast.sh` | Executes Fast test lane (unit tests, adapter verification, persistence logic). | `bash Scripts/test-fast.sh` |
-| `test-smoke.sh` | Runs UI Smoke test lane for critical user journeys (Search -> Detail -> Bookmark). | `bash Scripts/test-smoke.sh` |
-| `test-snapshots.sh` | Executes visual regression snapshot comparison on pinned iPhone 11 simulator. | `bash Scripts/test-snapshots.sh` |
-| `test-integration.sh` | Runs integration tests verifying live/stub API endpoints and Core Data migrations. | `bash Scripts/test-integration.sh` |
-| `verify-snapshot-baselines.py` | Validates reference PNG integrity and enforces anti-recording gate in CI. | `python3 Scripts/verify-snapshot-baselines.py` |
-| `verify-snapshot-boundary.py` | Validates that snapshot test symbols and XCTest are never linked into Release builds. | `bash Scripts/verify-snapshot-boundary.py` |
-| `verify_pins.py` | Asserts exact commit revisions for submodules match `dependencies.json`. | `python3 Scripts/verify_pins.py` |
+| Package | Pinned Version | Integration Role | Host Ingestion Seam |
+| :--- | :---: | :--- | :--- |
+| **`DesignTokensKit`** | `1.27.0` | Brand palette (`.showBook`), KeyPath spacing, typography, SF Symbols | `ShowBook/App/ShowBookApp.swift`, `ShowBook/Presentation/` |
+| **`UIComponentsKit`** | `1.13.0` | Composable `CatalogTile`, `SurfaceCard`, `StateMessage`, layout menus | `ShowBook/Presentation/Screens/` |
+| **`AuthKit`** (`AuthKit`, `AuthKitUI`, `AuthKitSupabase`) | `0.27.1` | Session management, `AppAuthGate`, `UserSettingsSheet`, Supabase adapter | `ShowBook/App/ShowBookApp.swift`, `AppDI.swift` |
+| **`FoundationKit`** | `0.3.0` | `UnifiedLogger`, `AppClock` / `SystemClock`, `ByteCountFormatterFactory` | `ShowBook/Data/`, `ShowBook/App/` |
+| **`LocalizationKit`** | `0.12.0` | KeyPath-driven `ShowBookStrings` & `CommonStrings` (`en`, `fr`, `ar`) | `ShowBook/Presentation/` |
+| **`CommonNetworkingKit`** (`commonnetworking`) | `2.1.0` | `HTTPClient` transport, retry/backoff, redacting `HTTPLogger` | `ShowBook/Developer/AppRuntime.swift`, `ShowBook/Data/Network/` |
+| **`DeveloperProfileKit`** | `1.6.1` | Developer bio, attribution, and outbound portfolio links | `ShowBook/Developer/DeveloperSupportSectionView.swift` |
+| **`SnapshotTestKit`** | `1.1.0` | Tri-mode visual regression testing (`light`, `dark`, `accessibility`) | `ShowBookTests/PortfolioSnapshot.swift` *(test target only)* |
+| **`AppStubData`** | Submodule | Offline JSON fixtures (`Submodules/AppStubData`) | `Scripts/copy-developer-fixtures.sh` *(Debug/Test only)* |
 
 ---
 
-## 5. Continuous Integration & Quality Gates
+## 4. Verified Quality Gates, Test Lanes & Baselines
 
-The GitHub Actions CI pipeline (`.github/workflows/ci.yml`) enforces multi-tiered verification on every PR and push to `main`:
+All lanes are verified on `platform=iOS Simulator,name=iPhone 11,OS=27.0` using **Xcode 27.1**:
 
+| Lane / Gate | Command | Observed Result | Threshold / Budget |
+| :--- | :--- | :--- | :--- |
+| **SwiftLint (Strict)** | `bash Scripts/lint.sh` | **0 violations** | 0 errors, 0 warnings |
+| **Architecture Sizing** | `python3 Scripts/check_architecture_metrics.py --strict` | **0 violations** | Views `<= 100`, Components `<= 70`, VMs `<= 200`, UseCases `<= 50` |
+| **Design Tokens** | `python3 Scripts/check_design_tokens.py` | **0 violations** | 100% KeyPath token compliance |
+| **Dependency Pins & Submodules** | `python3 Scripts/verify_pins.py && python3 Scripts/verify-submodules.py` | **Pass** | Exact SHA match with `Scripts/dependencies.json` |
+| **Fast Lane** | `bash Scripts/test-fast.sh` | **141/141 passed** | Domain/Data **`91.77%`** (`>= 85%`), ViewModels **`80.59%`** (`>= 80%`) |
+| **UI Smoke Lane** | `bash Scripts/test-smoke.sh` | **31/31 passed** | Critical search, navigation, accessibility, RTL flows |
+| **Snapshot Lane** | `bash Scripts/test-snapshots.sh` | **8/8 passed** | Pixel diffs against `ShowBookTests/__Snapshots__/` |
+| **Performance Lane** | `bash Scripts/test-performance.sh` | **5/5 passed** | `PerformanceTests` + `OSSignposter` intervals |
+| **Integration Lane** | `bash Scripts/test-integration.sh` | **22/22 passed** | Core Data migrations (`V1`–`V7`), isolation, `DiscoverService` |
+| **Release Candidate** | `bash Scripts/release-candidate.sh` | **Pass** | Unsigned Simulator RC + boundary & developer-UI checks |
+
+### Continuous Integration (`.github/workflows/ci.yml`)
 ```mermaid
 flowchart LR
-    Setup["1. Toolchain & Pins<br/>(Xcode 27.1, SwiftLint, Pins)"] --> Fast["2. Fast Test Lane<br/>(Unit, DI, Concurrency)"]
-    Fast --> Smoke["3. UI Smoke Lane<br/>(Simulator E2E Journeys)"]
-    Smoke --> Snapshots["4. Snapshot Lane<br/>(Pixel-by-Pixel Diff)"]
-    Snapshots --> Release["5. Release Verification<br/>(Fixture & Code-Signing Guard)"]
+    Lint["1. SwiftLint Strict<br/>(0.65.1)"] --> Pins["2. Pins, Submodules<br/>& Design Tokens"]
+    Pins --> Fast["3. Fast & Smoke Lanes<br/>(141 Fast / 31 Smoke)"]
+    Fast --> Snap["4. Snapshot Lane<br/>(8 Visual Baselines)"]
+    Snap --> Deep["5. Integration & Perf<br/>(Main / Scheduled)"]
+    Deep --> Release["6. Release Sanitization<br/>(Boundary & Dev UI Guards)"]
 ```
-
-### Quality Gate Requirements:
-- **Strict Linting**: SwiftLint `0.65.1` with zero warnings tolerated.
-- **Pinned Runtime Environment**: Apple iPhone 11 Simulator (iOS 18+), Xcode 27.1 toolchain.
-- **Snapshot Anti-Recording**: Recording snapshots in CI (`RECORD_SNAPSHOTS=1`) immediately fails the pipeline.
-- **Release Sanitization**: Release build inspection guarantees zero fixture payload leakages and strips developer settings.
 
 ---
 
-## 6. Local Setup & Contribution Guide
+## 5. Performance, Release Candidate, Rollback & Incident Readiness
 
-### Prerequisites:
-- macOS Sonoma or Sequoia with **Xcode 27.1** installed (`/Applications/Xcode 27.1.app`).
-- Python 3.10+ installed and on `PATH`.
-- Pinned iPhone 11 Simulator installed.
+- **Performance Instrumentation & Baselines**: [`Docs/PerformanceBaselines.md`](Docs/PerformanceBaselines.md) documents
+  `OSSignposter` intervals (`com.showbook.app` / `Performance`) in
+  [`ShowBook/App/PerformanceSignposts.swift`](ShowBook/App/PerformanceSignposts.swift) and the 5 simulator benchmarks in
+  [`ShowBookTests/PerformanceTests.swift`](ShowBookTests/PerformanceTests.swift).
+- **Release Candidate Pipeline**: [`Docs/ReleaseCandidate.md`](Docs/ReleaseCandidate.md) &
+  [`Scripts/release-candidate.sh`](Scripts/release-candidate.sh) build an unsigned `Release` simulator binary, enforce
+  [`Scripts/verify-snapshot-boundary.py`](Scripts/verify-snapshot-boundary.py) and
+  [`Scripts/check_release_developer_ui.py`](Scripts/check_release_developer_ui.py), and emit `rc-manifest.json`.
+- **Non-Destructive Rollback Rehearsal**: [`Scripts/rehearse-rollback.sh`](Scripts/rehearse-rollback.sh) validates prior
+  commits/tags inside a detached temporary worktree without touching the active checkout.
+- **Incident Response Runbook**: [`Docs/Runbooks/IncidentRunbook.md`](Docs/Runbooks/IncidentRunbook.md) documents
+  privacy-safe `UnifiedLogger` / `HTTPLogger` diagnostics and recovery procedures verified by
+  [`ShowBookTests/IncidentRecoveryTests.swift`](ShowBookTests/IncidentRecoveryTests.swift).
 
-### Step-by-Step Setup:
-```sh
-# 1. Clone repository
+> **Hardware & Credential Boundaries**: Physical-device profiling (thermal throttling, battery/energy impact,
+> real-device frame pacing) and App Store Connect distribution (Apple Distribution signing, provisioning, TestFlight
+> upload) are **hardware/credential-blocked** in simulator environments and documented explicitly in
+> [`Docs/PerformanceBaselines.md`](Docs/PerformanceBaselines.md) and
+> [`Docs/ReleaseCandidate.md`](Docs/ReleaseCandidate.md).
+
+---
+
+## 6. Local Setup
+
+### Prerequisites
+- macOS with **Xcode 27.1** (`/Applications/Xcode 27.1.app/Contents/Developer`).
+- Python 3.10+ on `PATH`.
+- **iPhone 11** (`iOS 27.0`) Simulator runtime installed.
+
+### Setup & Verification Commands
+```bash
 git clone https://github.com/Anurag-Chourasia/ShowBook.git
 cd ShowBook
 
-# 2. Bootstrap dependencies and build Debug simulator binary
-DEVELOPER_DIR='/Applications/Xcode 27.1.app/Contents/Developer' bash Scripts/bootstrap.sh
+# Optional: copy template if supplying custom local Supabase overrides
+cp ShowBook/Configuration/Secrets.xcconfig.template ShowBook/Configuration/Secrets.xcconfig
 
-# 3. Run fast unit test suite
-DEVELOPER_DIR='/Applications/Xcode 27.1.app/Contents/Developer' bash Scripts/test-fast.sh
-
-# 4. Run UI Smoke tests
-DEVELOPER_DIR='/Applications/Xcode 27.1.app/Contents/Developer' bash Scripts/test-smoke.sh
+export DEVELOPER_DIR="/Applications/Xcode 27.1.app/Contents/Developer"
+bash Scripts/bootstrap.sh
+bash Scripts/lint.sh
+python3 Scripts/check_architecture_metrics.py --strict
+bash Scripts/test-all-lanes.sh
 ```
 
 ---
 
-## 7. End-to-End Ecosystem Connectivity
+## 7. Engineering Documentation Index
 
-```mermaid
-graph TD
-    subgraph CoreServices ["Shared Core Services (SPMs)"]
-        FoundationKit["FoundationKit<br/>(System Clock, Unified Logging, Thread Safety)"]
-        LocalisationKit["LocalisationKit<br/>(Typed Strings, Pluralization, String Catalogs)"]
-        DesignTokensKit["DesignTokensKit<br/>(BrandPalettes, ColorTheme, Typography, Metrics, SF Symbols)"]
-        CommonNetworkingKit["CommonNetworkingKit<br/>(HTTPClient, URLSession, RequestBuilder, Interceptors)"]
-        AppStubData["AppStubData<br/>(Synthetic Fixtures, Offline Catalogs, Test Scenarios)"]
-    end
-
-    subgraph UIServices ["Shared Presentation & Auth (SPMs)"]
-        UIComponentsKit["UIComponentsKit<br/>(CatalogTile, SurfaceCard, StateMessage, Recipes)"]
-        AuthKit["AuthKit & AuthKitUI<br/>(SessionManager, AppAuthGate, AccountToolbarItem)"]
-        DeveloperProfileKit["DeveloperProfileKit<br/>(DeveloperProfileView, Runtime Overlays)"]
-        SnapshotTestingKit["SnapshotTestingKit<br/>(Subpixel Comparison, Golden Baseline Engine)"]
-    end
-
-    subgraph HostApps ["Host Applications"]
-        ShowBook["ShowBook<br/>(Book Discovery, Core Data Persistence, Open Library)"]
-        MyTV["myTV<br/>(IPTV Browser, AVPlayer Lifecycle, Directory Cache)"]
-        MotivationDaily["Motivation Daily<br/>(Card Feed, Quote Persistence, Image Export Studio)"]
-    end
-
-    subgraph QualityGates ["CI/CD Automation & Tooling"]
-        ArchitectureGuard["check_architecture.py<br/>(Boundary Enforcement, Zero Token Leakage)"]
-        SnapshotVerifier["verify-snapshot-baselines.py<br/>(Visual Regression Gate)"]
-        GHActions["GitHub Actions CI<br/>(Fast Lane, Smoke Lane, Release Build Verification)"]
-    end
-
-    %% Dependencies between Shared SPMs
-    DesignTokensKit --> UIComponentsKit
-    LocalisationKit --> UIComponentsKit
-    DesignTokensKit --> AuthKit
-    UIComponentsKit --> AuthKit
-    FoundationKit --> CommonNetworkingKit
-    DesignTokensKit --> DeveloperProfileKit
-    UIComponentsKit --> DeveloperProfileKit
-    LocalisationKit --> DeveloperProfileKit
-
-    %% Dependencies from Host Apps to Shared SPMs
-    DesignTokensKit --> ShowBook
-    UIComponentsKit --> ShowBook
-    AuthKit --> ShowBook
-    CommonNetworkingKit --> ShowBook
-    DeveloperProfileKit --> ShowBook
-    AppStubData --> ShowBook
-
-    DesignTokensKit --> MyTV
-    UIComponentsKit --> MyTV
-    AuthKit --> MyTV
-    CommonNetworkingKit --> MyTV
-    DeveloperProfileKit --> MyTV
-    AppStubData --> MyTV
-
-    DesignTokensKit --> MotivationDaily
-    UIComponentsKit --> MotivationDaily
-    AuthKit --> MotivationDaily
-    CommonNetworkingKit --> MotivationDaily
-    DeveloperProfileKit --> MotivationDaily
-    AppStubData --> MotivationDaily
-
-    %% Testing & Verification Linkage
-    SnapshotTestingKit -.-> ShowBook
-    SnapshotTestingKit -.-> MyTV
-    SnapshotTestingKit -.-> MotivationDaily
-
-    ArchitectureGuard --> HostApps
-    ArchitectureGuard --> CoreServices
-    ArchitectureGuard --> UIServices
-    SnapshotVerifier --> SnapshotTestingKit
-    GHActions --> HostApps
-    GHActions --> UIServices
-    GHActions --> CoreServices
-```
-
----
-
-## 8. Canonical Notion Dashboards & Governance Links
-
-- [iOS Portfolio — Engineering Tickets Dashboard](https://app.notion.com/p/c20d7f4b133b44499c8ac0b4d5f6249e?pvs=204)
-- [iOS Portfolio — Master Document](https://app.notion.com/p/40ffa5f855b98192ad2ede66a5d36fe7)
-- [Architecture Boundary Validator (`check_architecture.py`)](file:///Users/anuragchourasia/Desktop/Projects/UIComponentsKit/Scripts/check_architecture.py)
-- [Release & Gate Policy Documentation (`Docs/MASTER.md`)](file:///Users/anuragchourasia/Desktop/Projects/Docs/MASTER.md)
+- **Architecture & Audit**: [`Docs/ArchitectureAuditReport.md`](Docs/ArchitectureAuditReport.md) |
+  [`Docs/ComponentDesign.md`](Docs/ComponentDesign.md) | [`Docs/SwiftLint.md`](Docs/SwiftLint.md) |
+  [`Docs/TestLanes.md`](Docs/TestLanes.md)
+- **Architecture Decision Records (ADRs)**:
+  - [`Docs/ADR_001_Core_Data_Persistence_and_Migration.md`](Docs/ADR_001_Core_Data_Persistence_and_Migration.md)
+  - [`Docs/ADR_002_Social_Login_Distribution_Readiness.md`](Docs/ADR_002_Social_Login_Distribution_Readiness.md)
+  - [`Docs/ADR_003_Backend_Environments_and_Cross_User_Authorization.md`](Docs/ADR_003_Backend_Environments_and_Cross_User_Authorization.md)
+- **Engineering Case Studies**:
+  - [`Docs/CaseStudies/CaseStudy_01_CleanArchitecture_and_EditionDetails.md`](Docs/CaseStudies/CaseStudy_01_CleanArchitecture_and_EditionDetails.md)
+  - [`Docs/CaseStudies/CaseStudy_02_Cancellation_Caching_and_Performance.md`](Docs/CaseStudies/CaseStudy_02_Cancellation_Caching_and_Performance.md)
+  - [`Docs/CaseStudies/CaseStudy_03_Release_RC_Rollback_and_Incident_Readiness.md`](Docs/CaseStudies/CaseStudy_03_Release_RC_Rollback_and_Incident_Readiness.md)
+- **Identity, Privacy & Operations**: [`Docs/AuthIntegration.md`](Docs/AuthIntegration.md) |
+  [`Docs/AuthBranding.md`](Docs/AuthBranding.md) | [`Docs/PrivacyInventory.md`](Docs/PrivacyInventory.md) |
+  [`Docs/PerformanceBaselines.md`](Docs/PerformanceBaselines.md) |
+  [`Docs/ReleaseCandidate.md`](Docs/ReleaseCandidate.md) |
+  [`Docs/Runbooks/IncidentRunbook.md`](Docs/Runbooks/IncidentRunbook.md)
