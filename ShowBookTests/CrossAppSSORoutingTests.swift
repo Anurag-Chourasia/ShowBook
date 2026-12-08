@@ -147,6 +147,29 @@ final class CrossAppSSORoutingTests: XCTestCase {
         )
         XCTAssertEqual(pendingCallback, authCallback)
         XCTAssertNil(pendingSSO)
+        XCTAssertTrue(openedURLs.isEmpty)
+
+        // 4. Store load error blocking AppAuthGate -> bounces incoming ssoRequest unavailable instead of queueing.
+        let ssoRequest = URL(
+            string: "showbook://sso/authorize?caller=mytv&callback=mytv-auth://sso/callback&nonce=n1&state=s1"
+        )!
+        let expectedBounce = URL(
+            string: "mytv-auth://sso/callback?error=unavailable&state=s1&source=showbook"
+        )!
+        pendingCallback = nil
+        AppDeepLinkRouter.handle(
+            ssoRequest,
+            authenticationEnabled: &enabled,
+            showingLaunchSettings: &showingLaunchSettings,
+            pendingCallbackURL: &pendingCallback,
+            pendingSSORequestURL: &pendingSSO,
+            isAuthGateAvailable: false,
+            runtimeAuthenticationEnabled: true,
+            authConfiguration: sampleConfig,
+            openURL: { openedURLs.append($0) }
+        )
+        XCTAssertEqual(openedURLs, [expectedBounce])
+        XCTAssertNil(pendingSSO)
     }
 
     func testShowcaseSettingsSheetDismissesOnCallbackOrSSORequestEvenWhenMounted() {

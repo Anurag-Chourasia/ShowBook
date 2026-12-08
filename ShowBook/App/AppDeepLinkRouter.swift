@@ -66,6 +66,17 @@ enum AppDeepLinkRouter {
                 pendingCallbackURL = callbackURL
             }
         case .ssoRequest(let requestURL):
+            guard isAuthGateAvailable else {
+                if case .bounceUnavailable(let bounceURL) = resolve(
+                    requestURL,
+                    authenticationEnabled: false,
+                    showingLaunchSettings: showingLaunchSettings,
+                    authConfiguration: authConfiguration
+                ) {
+                    openURL(bounceURL)
+                }
+                return
+            }
             showingSettingsSheet = false
             if showingLaunchSettings && runtimeAuthenticationEnabled {
                 authenticationEnabled = true

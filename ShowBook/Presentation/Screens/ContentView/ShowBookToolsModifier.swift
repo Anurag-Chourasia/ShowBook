@@ -45,8 +45,11 @@ struct ShowBookTools: ViewModifier {
             }
             #endif
             .onOpenURL { url in
-                guard onLogout != nil,
-                      case .ssoRequest = AppDeepLinkRouter.resolve(url, authenticationEnabled: true) else {
+                guard environmentUserViewModel?.cloudSession != nil,
+                      case .ssoRequest = AppDeepLinkRouter.resolve(
+                          url,
+                          authenticationEnabled: AppRuntime.authenticationEnabled
+                      ) else {
                     return
                 }
                 settingsPresented = false
