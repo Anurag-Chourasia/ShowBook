@@ -61,24 +61,29 @@ struct ShowBookApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AppLaunchView { authenticationEnabled, pendingCallbackURL in
-                if let error = persistenceController.storeLoadError {
-                    StoreLoadErrorRecoveryView(error: error, localization: localization) {
-                        persistenceController.retryLoadingStore()
+            AppLaunchView { authenticationEnabled, pendingCallbackURL, pendingSSORequestURL in
+                Group {
+                    if let error = persistenceController.storeLoadError {
+                        StoreLoadErrorRecoveryView(error: error, localization: localization) {
+                            persistenceController.retryLoadingStore()
+                        }
+                    } else if authenticationEnabled {
+                        AppAuthGate(
+                            brand: .showBook,
+                            backendFactory: appDI.authBackendFactory,
+                            localizer: localization,
+                            pendingCallbackURL: pendingCallbackURL,
+                            pendingSSORequestURL: pendingSSORequestURL,
+                            onSignedOut: { userViewModel.clearCloudAccount() }
+                        ) { user, session in
+                            CloudBookRoot(user: user, session: session, userViewModel: userViewModel)
+                        }
+                    } else {
+                        LocalBookRoot(userViewModel: userViewModel)
                     }
-                } else if authenticationEnabled {
-                    AppAuthGate(
-                        brand: .showBook,
-                        backendFactory: appDI.authBackendFactory,
-                        localizer: localization,
-                        pendingCallbackURL: pendingCallbackURL,
-                        onSignedOut: { userViewModel.clearCloudAccount() }
-                    ) { user, session in
-                        CloudBookRoot(user: user, session: session, userViewModel: userViewModel)
-                    }
-                } else {
-                    LocalBookRoot(userViewModel: userViewModel)
                 }
+                .environment(\.pendingAuthCallbackURL, pendingCallbackURL)
+                .environment(\.pendingSSORequestURL, pendingSSORequestURL)
             }
             .appAppearance()
             .environment(\.designTokens, DesignTokensTheme(brand: .showBook))

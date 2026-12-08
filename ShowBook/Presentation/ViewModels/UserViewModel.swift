@@ -21,6 +21,7 @@ class UserViewModel: ObservableObject {
     }
     var cloudSignOut: (() -> Void)?
     var cloudDeleteAccount: (() -> Void)?
+    var cloudDeleteAccountAsync: (() async -> Bool)?
     var cloudUpdateProfile: ((_ email: String?, _ first: String?, _ last: String?, _ phone: String?) -> Void)?
     var cloudUpdateProfileAsync: (
         (_ email: String?, _ first: String?, _ last: String?, _ phone: String?) async throws -> Void

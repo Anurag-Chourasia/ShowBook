@@ -33,8 +33,11 @@ struct ShowBookUserSettingsSheet: View {
                 onDismiss()
             },
             onDeleteAccount: {
-                userViewModel.deleteAccount()
-                onDismiss()
+                Task { @MainActor in
+                    if await userViewModel.deleteAccountAsync() {
+                        onDismiss()
+                    }
+                }
             },
             onDismiss: onDismiss,
             developerContent: {
