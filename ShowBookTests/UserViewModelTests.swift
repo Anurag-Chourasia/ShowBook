@@ -339,4 +339,23 @@ final class IdentityActivationRecoveryTests: XCTestCase {
         XCTAssertEqual(try PersistenceController.migrateBookmarks(fromEmail: email, toUUID: UUID(), in: context), 0)
         XCTAssertEqual(try owners(), [original])
     }
+
+    func testSyncCloudProfileUpdatesAndClearsDefaults() {
+        let uuid = UUID()
+        let initial = AuthUser(
+            id: uuid, email: email, firstName: "Ada", lastName: "Lovelace", phone: "+447700900123"
+        )
+        model.syncCloudProfile(user: initial)
+        XCTAssertEqual(model.cloudUser, initial)
+        XCTAssertEqual(UserDefaults.standard.string(forKey: "LoggedInUserFirstName"), "Ada")
+        XCTAssertEqual(UserDefaults.standard.string(forKey: "LoggedInUserLastName"), "Lovelace")
+        XCTAssertEqual(UserDefaults.standard.string(forKey: "LoggedInUserPhone"), "+447700900123")
+
+        let cleared = AuthUser(id: uuid, email: email, firstName: nil, lastName: "", phone: nil)
+        model.syncCloudProfile(user: cleared)
+        XCTAssertEqual(model.cloudUser, cleared)
+        XCTAssertNil(UserDefaults.standard.string(forKey: "LoggedInUserFirstName"))
+        XCTAssertNil(UserDefaults.standard.string(forKey: "LoggedInUserLastName"))
+        XCTAssertNil(UserDefaults.standard.string(forKey: "LoggedInUserPhone"))
+    }
 }

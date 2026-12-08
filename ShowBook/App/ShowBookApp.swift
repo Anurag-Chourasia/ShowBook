@@ -61,7 +61,7 @@ struct ShowBookApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AppLaunchView { authenticationEnabled in
+            AppLaunchView { authenticationEnabled, pendingCallbackURL in
                 if let error = persistenceController.storeLoadError {
                     StoreLoadErrorRecoveryView(error: error, localization: localization) {
                         persistenceController.retryLoadingStore()
@@ -71,6 +71,7 @@ struct ShowBookApp: App {
                         brand: .showBook,
                         backendFactory: appDI.authBackendFactory,
                         localizer: localization,
+                        pendingCallbackURL: pendingCallbackURL,
                         onSignedOut: { userViewModel.clearCloudAccount() }
                     ) { user, session in
                         CloudBookRoot(user: user, session: session, userViewModel: userViewModel)
