@@ -10,42 +10,44 @@ import AuthKit
 
 extension UserViewModel {
     #if canImport(AuthKit)
+    func syncCloudProfile(user: AuthUser) {
+        cloudUser = user
+        syncProfileDefaults(firstName: user.firstName, lastName: user.lastName, phone: user.phone)
+    }
+
     func activateCloudAccount(
         user: AuthUser,
         session: SessionManager? = nil,
         signOut: @escaping () -> Void,
         deleteAccount: (() -> Void)? = nil
     ) {
-        cloudUser = user
+        syncCloudProfile(user: user)
         cloudSession = session
-        if let phone = user.phone { UserDefaults.standard.set(phone, forKey: "LoggedInUserPhone") }
-        if let first = user.firstName { UserDefaults.standard.set(first, forKey: "LoggedInUserFirstName") }
-        if let last = user.lastName { UserDefaults.standard.set(last, forKey: "LoggedInUserLastName") }
         if let session {
-            cloudUpdateProfile = { [weak self, weak session] email, first, last, phone in
-                Task {
-                    await session?.updateProfile(email: email, firstName: first, lastName: last, phone: phone)
-                    await MainActor.run {
-                        if case .authenticated(let u) = session?.state {
-                            self?.cloudUser = u
-                        } else if let current = self?.cloudUser {
-                            self?.cloudUser = AuthUser(
-                                id: current.id, email: email ?? current.email,
-                                firstName: first ?? current.firstName, lastName: last ?? current.lastName,
-                                phone: phone ?? current.phone
-                            )
-                        }
-                        if let phone { UserDefaults.standard.set(phone, forKey: "LoggedInUserPhone") }
-                        if let first { UserDefaults.standard.set(first, forKey: "LoggedInUserFirstName") }
-                        if let last { UserDefaults.standard.set(last, forKey: "LoggedInUserLastName") }
-                    }
+            cloudUpdateProfileAsync = { [weak self, weak session] email, first, last, phone in
+                guard let session else { return }
+                let updated = try await session.saveProfile(
+                    email: email, firstName: first, lastName: last, phone: phone
+                )
+                await MainActor.run {
+                    self?.syncCloudProfile(user: updated)
                 }
             }
+            cloudUpdateProfile = { [weak self] email, first, last, phone in
+                Task { try? await self?.cloudUpdateProfileAsync?(email, first, last, phone) }
+            }
             cloudUpdatePassword = { [weak session] password in
-                try await session?.updatePassword(password)
+                try await session?.updatePasswordThrowing(password)
+            }
+            cloudVerifyCurrentPassword = { [weak session] password in
+                try await session?.verifyCurrentPassword(password)
             }
             cloudSendOTP = { [weak session] in
-                try await session?.sendPasswordResetOTP()
+                if let url = AppAuthConfiguration.fromBundle()?.callbackURL {
+                    try await session?.requestPasswordReset(redirectTo: url)
+                } else {
+                    try await session?.requestPasswordReset()
+                }
             }
             cloudChangePassword = { [weak session] current, new, otp in
                 try await session?.changePassword(currentPassword: current, newPassword: new, otpCode: otp)
@@ -54,6 +56,20 @@ extension UserViewModel {
         activateCloudAccount(
             email: user.email ?? "", uuid: user.id, signOut: signOut, deleteAccount: deleteAccount
         )
+    }
+
+    private func syncProfileDefaults(firstName: String?, lastName: String?, phone: String?) {
+        updateDefault(phone, forKey: "LoggedInUserPhone")
+        updateDefault(firstName, forKey: "LoggedInUserFirstName")
+        updateDefault(lastName, forKey: "LoggedInUserLastName")
+    }
+
+    private func updateDefault(_ value: String?, forKey key: String) {
+        if let value, !value.isEmpty {
+            UserDefaults.standard.set(value, forKey: key)
+        } else {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
     }
     #endif
 

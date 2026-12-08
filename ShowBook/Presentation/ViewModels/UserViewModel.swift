@@ -22,6 +22,10 @@ class UserViewModel: ObservableObject {
     var cloudSignOut: (() -> Void)?
     var cloudDeleteAccount: (() -> Void)?
     var cloudUpdateProfile: ((_ email: String?, _ first: String?, _ last: String?, _ phone: String?) -> Void)?
+    var cloudUpdateProfileAsync: (
+        (_ email: String?, _ first: String?, _ last: String?, _ phone: String?) async throws -> Void
+    )?
+    var cloudVerifyCurrentPassword: ((String) async throws -> Void)?
     var cloudSendOTP: (() async throws -> Void)?
     var cloudChangePassword: ((String, String, String) async throws -> Void)?
     var cloudUpdatePassword: ((String) async throws -> Void)?

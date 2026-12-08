@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Anurag-Chourasia/AuthKit.git",
       "state" : {
-        "revision" : "bb620701a9590812d46622d6f3de487a397f2c3a",
-        "version" : "0.27.1"
+        "revision" : "f9d8e49bf8d527b26538c70adb6fea8af828ce08",
+        "version" : "0.28.0"
       }
     },
     {
@@ -51,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Anurag-Chourasia/LocalizationKit.git",
       "state" : {
-        "revision" : "c8f12d4e2c81f98e9d2749d9fbacec0b767e2459",
-        "version" : "0.12.0"
+        "revision" : "75c5bbd807fb270e1b5fd48b17e74c2f682b09ee",
+        "version" : "0.12.1"
       }
     },
     {

@@ -45,6 +45,9 @@ struct CloudBookRoot: View {
             })
             if userViewModel.isLoggedIn { activatedIdentity = identity }
         }
+        .onChange(of: user) { _, newUser in
+            userViewModel.syncCloudProfile(user: newUser)
+        }
     }
 }
 

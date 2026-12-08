@@ -23,7 +23,9 @@ struct ShowBookUserSettingsSheet: View {
             ),
             currentAppScheme: "showbook",
             onSaveProfile: userViewModel.cloudUpdateProfile,
+            onSaveProfileAsync: userViewModel.cloudUpdateProfileAsync,
             onSendOTP: userViewModel.cloudSendOTP,
+            onVerifyCurrentPassword: userViewModel.cloudVerifyCurrentPassword,
             onChangePassword: userViewModel.cloudChangePassword,
             onUpdatePassword: userViewModel.cloudUpdatePassword,
             onSignOut: {
