@@ -61,7 +61,8 @@ struct ShowBookApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AppLaunchView { authenticationEnabled, pendingCallbackURL, pendingSSORequestURL in
+            AppLaunchView(isAuthGateAvailable: persistenceController.storeLoadError == nil) {
+                authenticationEnabled, pendingCallbackURL, pendingSSORequestURL in
                 Group {
                     if let error = persistenceController.storeLoadError {
                         StoreLoadErrorRecoveryView(error: error, localization: localization) {
@@ -82,8 +83,6 @@ struct ShowBookApp: App {
                         LocalBookRoot(userViewModel: userViewModel)
                     }
                 }
-                .environment(\.pendingAuthCallbackURL, pendingCallbackURL)
-                .environment(\.pendingSSORequestURL, pendingSSORequestURL)
             }
             .appAppearance()
             .environment(\.designTokens, DesignTokensTheme(brand: .showBook))

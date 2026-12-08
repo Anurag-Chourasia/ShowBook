@@ -10,6 +10,7 @@ import LocalizationKit
 import UIComponentsKit
 
 struct AppLaunchView<Content: View>: View {
+    let isAuthGateAvailable: Bool
     let content: (Bool, Binding<URL?>, Binding<URL?>) -> Content
     @Environment(\.openURL) private var openURL
     @State private var authenticationEnabled = AppRuntime.authenticationEnabled
@@ -21,14 +22,15 @@ struct AppLaunchView<Content: View>: View {
     @State private var configurationID = UUID()
     #endif
 
-    init(@ViewBuilder content: @escaping (Bool, Binding<URL?>, Binding<URL?>) -> Content) {
-        self.content = content
+    init(isAuthGateAvailable: Bool = true,
+         @ViewBuilder content: @escaping (Bool, Binding<URL?>, Binding<URL?>) -> Content) {
+        self.isAuthGateAvailable = isAuthGateAvailable; self.content = content
     }
-    init(@ViewBuilder content: @escaping (Bool, Binding<URL?>) -> Content) {
-        self.content = { enabled, callbackURL, _ in content(enabled, callbackURL) }
+    init(isAuthGateAvailable: Bool = true, @ViewBuilder content: @escaping (Bool, Binding<URL?>) -> Content) {
+        self.isAuthGateAvailable = isAuthGateAvailable; self.content = { enabled, url, _ in content(enabled, url) }
     }
-    init(@ViewBuilder content: @escaping (Bool) -> Content) {
-        self.content = { enabled, _, _ in content(enabled) }
+    init(isAuthGateAvailable: Bool = true, @ViewBuilder content: @escaping (Bool) -> Content) {
+        self.isAuthGateAvailable = isAuthGateAvailable; self.content = { enabled, _, _ in content(enabled) }
     }
 
     var body: some View {
@@ -75,13 +77,16 @@ struct AppLaunchView<Content: View>: View {
         AppDeepLinkRouter.handle(
             url, authenticationEnabled: &authenticationEnabled,
             showingLaunchSettings: &showingLaunchSettings,
+            showingSettingsSheet: &showingSettingsSheet,
             pendingCallbackURL: &pendingCallbackURL, pendingSSORequestURL: &pendingSSORequestURL,
+            isAuthGateAvailable: isAuthGateAvailable,
             openURL: { openURL($0) }
         )
         #else
         AppDeepLinkRouter.handle(
             url, authenticationEnabled: authenticationEnabled,
             pendingCallbackURL: &pendingCallbackURL, pendingSSORequestURL: &pendingSSORequestURL,
+            isAuthGateAvailable: isAuthGateAvailable,
             openURL: { openURL($0) }
         )
         #endif

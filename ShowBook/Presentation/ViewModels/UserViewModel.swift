@@ -15,7 +15,13 @@ class UserViewModel: ObservableObject {
     @Published var isLoggedIn: Bool = false
     @Published var currentUserUUID: UUID?
     @Published var activationError: Error?
-    var pendingActivation: (email: String, uuid: UUID, signOut: () -> Void)?
+    var pendingActivation: (
+        email: String,
+        uuid: UUID,
+        signOut: () -> Void,
+        deleteAccount: (() -> Void)?,
+        deleteAccountAsync: (() async -> Bool)?
+    )?
     var migrateIdentity: (PersistenceController, String, UUID) throws -> Void = { controller, email, uuid in
         try controller.activateCloudIdentity(email: email, uuid: uuid)
     }

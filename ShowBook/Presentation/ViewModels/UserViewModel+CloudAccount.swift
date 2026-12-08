@@ -93,7 +93,7 @@ extension UserViewModel {
         isLoggedIn = false
         activationError = nil
         let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        pendingActivation = (cleanEmail, uuid, signOut)
+        pendingActivation = (cleanEmail, uuid, signOut, deleteAccount, deleteAccountAsync)
         do {
             try migrateIdentity(persistenceController, cleanEmail, uuid)
             // Publish a stable owner only after both migration steps commit.
@@ -116,8 +116,13 @@ extension UserViewModel {
 
     func retryCloudActivation() {
         guard let pendingActivation else { return }
-        activateCloudAccount(email: pendingActivation.email, uuid: pendingActivation.uuid,
-                             signOut: pendingActivation.signOut)
+        activateCloudAccount(
+            email: pendingActivation.email,
+            uuid: pendingActivation.uuid,
+            signOut: pendingActivation.signOut,
+            deleteAccount: pendingActivation.deleteAccount,
+            deleteAccountAsync: pendingActivation.deleteAccountAsync
+        )
     }
 
     func abandonCloudActivation() {
@@ -134,6 +139,12 @@ extension UserViewModel {
         cloudSignOut = nil
         cloudDeleteAccount = nil
         cloudDeleteAccountAsync = nil
+        cloudUpdateProfile = nil
+        cloudUpdateProfileAsync = nil
+        cloudVerifyCurrentPassword = nil
+        cloudSendOTP = nil
+        cloudChangePassword = nil
+        cloudUpdatePassword = nil
         currentUserUUID = nil
         ["LoggedInUserUUID", "LoggedInUserEmail", "LoggedInUserPhone",
          "LoggedInUserFirstName", "LoggedInUserLastName"].forEach { UserDefaults.standard.removeObject(forKey: $0) }
@@ -173,16 +184,10 @@ extension UserViewModel {
     }
 
     func logout() {
-        PersistenceController.invalidateBookmarkSession()
-        let keys = ["LoggedInUserPhone", "LoggedInUserFirstName", "LoggedInUserLastName"]
-        keys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
-        #if canImport(AuthKit)
-        cloudUser = nil
-        cloudSession = nil
-        #endif
-        if let cloudSignOut { cloudSignOut(); return }
-        currentUserUUID = nil
-        ["LoggedInUserUUID", "LoggedInUserEmail"].forEach { UserDefaults.standard.removeObject(forKey: $0) }
-        isLoggedIn = false
+        if let cloudSignOut {
+            cloudSignOut()
+            return
+        }
+        clearCloudAccount()
     }
 }

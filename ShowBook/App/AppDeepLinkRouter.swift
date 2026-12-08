@@ -4,7 +4,6 @@
 //
 
 import Foundation
-import SwiftUI
 import AuthKit
 
 enum AppDeepLinkRoute: Equatable {
@@ -22,12 +21,15 @@ enum AppDeepLinkRouter {
         authConfiguration: AppAuthConfiguration? = .fromBundle()
     ) -> AppDeepLinkRoute {
         if authConfiguration?.accepts(url) == true || isSSOCallback(url, authConfiguration: authConfiguration) {
+            guard authenticationEnabled, authConfiguration != nil else {
+                return .ignored
+            }
             return .authCallback(url)
         }
         guard let request = parseIncomingSSORequest(url) else {
             return .ignored
         }
-        if !authenticationEnabled || (showingLaunchSettings && !authenticationEnabled) {
+        guard authenticationEnabled, authConfiguration != nil else {
             return unavailableBounceRoute(for: request)
         }
         return .ssoRequest(url)
@@ -38,12 +40,15 @@ enum AppDeepLinkRouter {
         _ url: URL,
         authenticationEnabled: inout Bool,
         showingLaunchSettings: inout Bool,
+        showingSettingsSheet: inout Bool,
         pendingCallbackURL: inout URL?,
         pendingSSORequestURL: inout URL?,
+        isAuthGateAvailable: Bool = true,
         runtimeAuthenticationEnabled: Bool = AppRuntime.authenticationEnabled,
         authConfiguration: AppAuthConfiguration? = .fromBundle(),
         openURL: (URL) -> Void
     ) {
+        let wasAuthGateMounted = authenticationEnabled && !showingLaunchSettings && isAuthGateAvailable
         let effectiveEnabled = showingLaunchSettings ? runtimeAuthenticationEnabled : authenticationEnabled
         switch resolve(
             url,
@@ -52,16 +57,22 @@ enum AppDeepLinkRouter {
             authConfiguration: authConfiguration
         ) {
         case .authCallback(let callbackURL):
-            pendingCallbackURL = callbackURL
+            showingSettingsSheet = false
             if showingLaunchSettings && runtimeAuthenticationEnabled {
                 authenticationEnabled = true
                 showingLaunchSettings = false
             }
+            if !wasAuthGateMounted {
+                pendingCallbackURL = callbackURL
+            }
         case .ssoRequest(let requestURL):
-            pendingSSORequestURL = requestURL
+            showingSettingsSheet = false
             if showingLaunchSettings && runtimeAuthenticationEnabled {
                 authenticationEnabled = true
                 showingLaunchSettings = false
+            }
+            if !wasAuthGateMounted {
+                pendingSSORequestURL = requestURL
             }
         case .bounceUnavailable(let bounceURL):
             openURL(bounceURL)
@@ -73,9 +84,37 @@ enum AppDeepLinkRouter {
     @MainActor
     static func handle(
         _ url: URL,
+        authenticationEnabled: inout Bool,
+        showingLaunchSettings: inout Bool,
+        pendingCallbackURL: inout URL?,
+        pendingSSORequestURL: inout URL?,
+        isAuthGateAvailable: Bool = true,
+        runtimeAuthenticationEnabled: Bool = AppRuntime.authenticationEnabled,
+        authConfiguration: AppAuthConfiguration? = .fromBundle(),
+        openURL: (URL) -> Void
+    ) {
+        var settingsSheet = false
+        handle(
+            url,
+            authenticationEnabled: &authenticationEnabled,
+            showingLaunchSettings: &showingLaunchSettings,
+            showingSettingsSheet: &settingsSheet,
+            pendingCallbackURL: &pendingCallbackURL,
+            pendingSSORequestURL: &pendingSSORequestURL,
+            isAuthGateAvailable: isAuthGateAvailable,
+            runtimeAuthenticationEnabled: runtimeAuthenticationEnabled,
+            authConfiguration: authConfiguration,
+            openURL: openURL
+        )
+    }
+
+    @MainActor
+    static func handle(
+        _ url: URL,
         authenticationEnabled: Bool,
         pendingCallbackURL: inout URL?,
         pendingSSORequestURL: inout URL?,
+        isAuthGateAvailable: Bool = true,
         authConfiguration: AppAuthConfiguration? = .fromBundle(),
         openURL: (URL) -> Void
     ) {
@@ -87,6 +126,7 @@ enum AppDeepLinkRouter {
             showingLaunchSettings: &launchSettings,
             pendingCallbackURL: &pendingCallbackURL,
             pendingSSORequestURL: &pendingSSORequestURL,
+            isAuthGateAvailable: isAuthGateAvailable,
             runtimeAuthenticationEnabled: authenticationEnabled,
             authConfiguration: authConfiguration,
             openURL: openURL
@@ -121,6 +161,9 @@ enum AppDeepLinkRouter {
               callbackURL.scheme?.lowercased() == caller.callbackScheme.lowercased(),
               callbackURL.host?.lowercased() == "sso",
               callbackURL.path == "/callback",
+              callbackURL.user == nil,
+              callbackURL.password == nil,
+              callbackURL.port == nil,
               callbackURL.query == nil,
               callbackURL.fragment == nil,
               let nonce = query["nonce"], !nonce.isEmpty,
@@ -144,25 +187,5 @@ enum AppDeepLinkRouter {
         ]
         guard let bounceURL = components?.url else { return .ignored }
         return .bounceUnavailable(bounceURL)
-    }
-}
-
-private struct PendingAuthCallbackURLKey: EnvironmentKey {
-    static let defaultValue: Binding<URL?> = .constant(nil)
-}
-
-private struct PendingSSORequestURLKey: EnvironmentKey {
-    static let defaultValue: Binding<URL?> = .constant(nil)
-}
-
-extension EnvironmentValues {
-    var pendingAuthCallbackURL: Binding<URL?> {
-        get { self[PendingAuthCallbackURLKey.self] }
-        set { self[PendingAuthCallbackURLKey.self] = newValue }
-    }
-
-    var pendingSSORequestURL: Binding<URL?> {
-        get { self[PendingSSORequestURLKey.self] }
-        set { self[PendingSSORequestURLKey.self] = newValue }
     }
 }

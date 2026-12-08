@@ -12,8 +12,6 @@ import AuthKitUI
 
 struct LandingView: View {
     @Environment(\.appDI) private var appDI
-    @Environment(\.pendingAuthCallbackURL) private var pendingCallbackURL
-    @Environment(\.pendingSSORequestURL) private var pendingSSORequestURL
     @EnvironmentObject var userViewModel: UserViewModel
     @State private var showingAuthSheet = false
 
@@ -33,12 +31,11 @@ struct LandingView: View {
                 AppAuthGate(
                     brand: .showBook,
                     backendFactory: appDI.authBackendFactory,
-                    pendingCallbackURL: pendingCallbackURL,
-                    pendingSSORequestURL: pendingSSORequestURL
+                    onSignedOut: { userViewModel.clearCloudAccount() }
                 ) { user, session in
                     EmptyView().task {
                         userViewModel.activateCloudAccount(user: user, session: session) {
-                            Task { await session.signOut() }
+                            Task { await session.signOut(); await MainActor.run { userViewModel.clearCloudAccount() } }
                         }
                         showingAuthSheet = false
                     }

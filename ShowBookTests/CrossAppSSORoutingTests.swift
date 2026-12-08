@@ -63,7 +63,7 @@ final class CrossAppSSORoutingTests: XCTestCase {
         super.tearDown()
     }
 
-    func testAuthAndSSOCallbacksRouteToPendingCallbackURLAndDismissLaunchSettings() {
+    func testAuthAndSSOCallbacksRouteOnlyWhenEnabledAndConfiguredWithoutDuplicateDispatch() {
         let authCallback = URL(string: "showbook-auth://auth/callback#access_token=abc")!
         let ssoCallback = URL(string: "showbook-auth://sso/callback?nonce=n1&state=s1&source=mytv")!
 
@@ -75,6 +75,22 @@ final class CrossAppSSORoutingTests: XCTestCase {
             AppDeepLinkRouter.resolve(ssoCallback, authenticationEnabled: true, authConfiguration: sampleConfig),
             .authCallback(ssoCallback)
         )
+        XCTAssertEqual(
+            AppDeepLinkRouter.resolve(authCallback, authenticationEnabled: false, authConfiguration: sampleConfig),
+            .ignored
+        )
+        XCTAssertEqual(
+            AppDeepLinkRouter.resolve(ssoCallback, authenticationEnabled: false, authConfiguration: sampleConfig),
+            .ignored
+        )
+        XCTAssertEqual(
+            AppDeepLinkRouter.resolve(authCallback, authenticationEnabled: true, authConfiguration: nil),
+            .ignored
+        )
+        XCTAssertEqual(
+            AppDeepLinkRouter.resolve(ssoCallback, authenticationEnabled: true, authConfiguration: nil),
+            .ignored
+        )
 
         var enabled = false
         var showingLaunchSettings = true
@@ -82,6 +98,7 @@ final class CrossAppSSORoutingTests: XCTestCase {
         var pendingSSO: URL?
         var openedURLs: [URL] = []
 
+        // 1. Launch settings visible & runtime auth enabled -> dismisses settings and queues callback once.
         AppDeepLinkRouter.handle(
             ssoCallback,
             authenticationEnabled: &enabled,
@@ -98,9 +115,99 @@ final class CrossAppSSORoutingTests: XCTestCase {
         XCTAssertTrue(enabled)
         XCTAssertFalse(showingLaunchSettings)
         XCTAssertTrue(openedURLs.isEmpty)
+
+        // 2. AppAuthGate already mounted -> do not queue pendingCallbackURL / pendingSSORequestURL again.
+        pendingCallback = nil
+        pendingSSO = nil
+        AppDeepLinkRouter.handle(
+            ssoCallback,
+            authenticationEnabled: &enabled,
+            showingLaunchSettings: &showingLaunchSettings,
+            pendingCallbackURL: &pendingCallback,
+            pendingSSORequestURL: &pendingSSO,
+            runtimeAuthenticationEnabled: true,
+            authConfiguration: sampleConfig,
+            openURL: { openedURLs.append($0) }
+        )
+        XCTAssertNil(pendingCallback)
+        XCTAssertNil(pendingSSO)
+        XCTAssertTrue(openedURLs.isEmpty)
+
+        // 3. Store load error blocking AppAuthGate -> queues pendingCallbackURL for retry recovery.
+        AppDeepLinkRouter.handle(
+            authCallback,
+            authenticationEnabled: &enabled,
+            showingLaunchSettings: &showingLaunchSettings,
+            pendingCallbackURL: &pendingCallback,
+            pendingSSORequestURL: &pendingSSO,
+            isAuthGateAvailable: false,
+            runtimeAuthenticationEnabled: true,
+            authConfiguration: sampleConfig,
+            openURL: { openedURLs.append($0) }
+        )
+        XCTAssertEqual(pendingCallback, authCallback)
+        XCTAssertNil(pendingSSO)
     }
 
-    func testSSOAuthorizeRoutesWhenEnabledAndBouncesUnavailableWhenDisabled() {
+    func testShowcaseSettingsSheetDismissesOnCallbackOrSSORequestEvenWhenMounted() {
+        let authCallback = URL(string: "showbook-auth://auth/callback#access_token=abc")!
+        let requestURL = URL(
+            string: "showbook://sso/authorize?caller=mytv&callback=mytv-auth://sso/callback&nonce=n1&state=s1"
+        )!
+        var enabled = true
+        var showingLaunchSettings = false
+        var showingSettingsSheet = true
+        var pendingCallback: URL?
+        var pendingSSO: URL?
+        var openedURLs: [URL] = []
+
+        AppDeepLinkRouter.handle(
+            authCallback,
+            authenticationEnabled: &enabled,
+            showingLaunchSettings: &showingLaunchSettings,
+            showingSettingsSheet: &showingSettingsSheet,
+            pendingCallbackURL: &pendingCallback,
+            pendingSSORequestURL: &pendingSSO,
+            runtimeAuthenticationEnabled: true,
+            authConfiguration: sampleConfig,
+            openURL: { openedURLs.append($0) }
+        )
+        XCTAssertFalse(showingSettingsSheet)
+        XCTAssertNil(pendingCallback)
+
+        showingSettingsSheet = true
+        AppDeepLinkRouter.handle(
+            requestURL,
+            authenticationEnabled: &enabled,
+            showingLaunchSettings: &showingLaunchSettings,
+            showingSettingsSheet: &showingSettingsSheet,
+            pendingCallbackURL: &pendingCallback,
+            pendingSSORequestURL: &pendingSSO,
+            runtimeAuthenticationEnabled: true,
+            authConfiguration: sampleConfig,
+            openURL: { openedURLs.append($0) }
+        )
+        XCTAssertFalse(showingSettingsSheet)
+        XCTAssertNil(pendingSSO)
+
+        showingSettingsSheet = true
+        enabled = false
+        AppDeepLinkRouter.handle(
+            requestURL,
+            authenticationEnabled: &enabled,
+            showingLaunchSettings: &showingLaunchSettings,
+            showingSettingsSheet: &showingSettingsSheet,
+            pendingCallbackURL: &pendingCallback,
+            pendingSSORequestURL: &pendingSSO,
+            runtimeAuthenticationEnabled: false,
+            authConfiguration: sampleConfig,
+            openURL: { openedURLs.append($0) }
+        )
+        XCTAssertTrue(showingSettingsSheet)
+        XCTAssertEqual(openedURLs.count, 1)
+    }
+
+    func testSSOAuthorizeRoutesWhenEnabledAndBouncesUnavailableWhenDisabledOrUnconfigured() {
         let requestURL = URL(
             string: "showbook://sso/authorize?caller=mytv&callback=mytv-auth://sso/callback&nonce=n1&state=s1"
         )!
@@ -115,6 +222,10 @@ final class CrossAppSSORoutingTests: XCTestCase {
         )!
         XCTAssertEqual(
             AppDeepLinkRouter.resolve(requestURL, authenticationEnabled: false, authConfiguration: sampleConfig),
+            .bounceUnavailable(expectedBounce)
+        )
+        XCTAssertEqual(
+            AppDeepLinkRouter.resolve(requestURL, authenticationEnabled: true, authConfiguration: nil),
             .bounceUnavailable(expectedBounce)
         )
 
@@ -141,6 +252,8 @@ final class CrossAppSSORoutingTests: XCTestCase {
         XCTAssertTrue(showingLaunchSettings)
 
         openedURLs.removeAll()
+        // Launch settings visible with pre-set enabled flag still queues pendingSSO on transition.
+        enabled = true
         AppDeepLinkRouter.handle(
             requestURL,
             authenticationEnabled: &enabled,
@@ -156,6 +269,21 @@ final class CrossAppSSORoutingTests: XCTestCase {
         XCTAssertTrue(enabled)
         XCTAssertFalse(showingLaunchSettings)
         XCTAssertTrue(openedURLs.isEmpty)
+
+        // AppAuthGate already mounted -> do not duplicate into pendingSSORequestURL.
+        pendingSSO = nil
+        AppDeepLinkRouter.handle(
+            requestURL,
+            authenticationEnabled: &enabled,
+            showingLaunchSettings: &showingLaunchSettings,
+            pendingCallbackURL: &pendingCallback,
+            pendingSSORequestURL: &pendingSSO,
+            runtimeAuthenticationEnabled: true,
+            authConfiguration: sampleConfig,
+            openURL: { openedURLs.append($0) }
+        )
+        XCTAssertNil(pendingSSO)
+        XCTAssertTrue(openedURLs.isEmpty)
     }
 
     func testSSOAuthorizeRejectsInvalidCallerOrUntrustedCallback() {
@@ -165,6 +293,9 @@ final class CrossAppSSORoutingTests: XCTestCase {
             "showbook://sso/authorize?caller=mytv&callback=https://evil.example/sso/callback&nonce=n1&state=s1",
             "showbook://sso/authorize?caller=mytv&callback=motivationdaily-auth://sso/callback&nonce=n1&state=s1",
             "showbook://sso/authorize?caller=mytv&callback=mytv-auth://sso/callback?extra=1&nonce=n1&state=s1",
+            "showbook://sso/authorize?caller=mytv&callback=mytv-auth://user@sso/callback&nonce=n1&state=s1",
+            "showbook://sso/authorize?caller=mytv&callback=mytv-auth://user:pass@sso/callback&nonce=n1&state=s1",
+            "showbook://sso/authorize?caller=mytv&callback=mytv-auth://sso:8080/callback&nonce=n1&state=s1",
             "showbook://sso/authorize?caller=mytv&callback=mytv-auth://sso/callback&nonce=&state=s1",
             "showbook://sso/authorize?caller=mytv&callback=mytv-auth://sso/callback&nonce=n1"
         ]
@@ -234,5 +365,43 @@ final class CrossAppSSORoutingTests: XCTestCase {
         XCTAssertNil(viewModel.currentUserUUID)
         XCTAssertNil(viewModel.currentUserEmail)
         XCTAssertNil(viewModel.cloudSession)
+    }
+
+    func testUserViewModelLogoutWithCloudSignOutPreservesCloudUserUntilCleared() async {
+        let user = AuthUser(
+            id: UUID(),
+            email: "reader@showbook.example",
+            firstName: "Ada",
+            lastName: "Lovelace",
+            phone: "+15550100"
+        )
+        let backend = StubSSOAuthBackend(user: user)
+        let session = SessionManager(
+            authService: AuthService(backend: backend),
+            storageKey: "test.showbook.logout.\(UUID().uuidString)",
+            appID: .showBook,
+            ssoBroker: InMemoryCrossAppSSOStore()
+        )
+        await session.restoreSession()
+
+        var signOutRequested = false
+        let viewModel = UserViewModel(persistenceController: .inMemory())
+        viewModel.activateCloudAccount(user: user, session: session) {
+            signOutRequested = true
+        }
+
+        viewModel.logout()
+        XCTAssertTrue(signOutRequested)
+        XCTAssertTrue(viewModel.isLoggedIn)
+        XCTAssertEqual(viewModel.cloudUser, user)
+        XCTAssertNotNil(viewModel.cloudSession)
+        XCTAssertEqual(UserDefaults.standard.string(forKey: "LoggedInUserFirstName"), "Ada")
+
+        viewModel.clearCloudAccount()
+        XCTAssertFalse(viewModel.isLoggedIn)
+        XCTAssertNil(viewModel.cloudUser)
+        XCTAssertNil(viewModel.cloudSession)
+        XCTAssertNil(viewModel.cloudUpdateProfileAsync)
+        XCTAssertNil(UserDefaults.standard.string(forKey: "LoggedInUserFirstName"))
     }
 }
