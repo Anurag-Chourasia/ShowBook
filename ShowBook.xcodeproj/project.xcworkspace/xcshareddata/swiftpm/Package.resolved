@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Anurag-Chourasia/AuthKit.git",
       "state" : {
-        "revision" : "3c6170ebfe2cbaaa91220aea317b9d2edb79c369",
-        "version" : "0.29.0"
+        "revision" : "ae7996cbd607d345230b1b1cbf8bce3e2c4ef37e",
+        "version" : "0.29.1"
       }
     },
     {
