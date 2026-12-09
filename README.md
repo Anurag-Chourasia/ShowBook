@@ -245,3 +245,17 @@ bash Scripts/test-all-lanes.sh
   [`Docs/PerformanceBaselines.md`](Docs/PerformanceBaselines.md) |
   [`Docs/ReleaseCandidate.md`](Docs/ReleaseCandidate.md) |
   [`Docs/Runbooks/IncidentRunbook.md`](Docs/Runbooks/IncidentRunbook.md)
+
+---
+
+## 8. Future Roadmap
+
+### Engineering & Release Readiness
+- **App Store Distribution & Sign in with Apple (`ADR_002`, `IOS-29`, `IOS-30`)**: Provision Apple Distribution certificates, configure Sign in with Apple Services ID / `.p8` key in Supabase, and enable `AUTHKIT_ENABLED` for Release builds.
+- **Core Data `V8` Migration Verification (`ADR_001`)**: Extend `PersistenceRelationshipTests` with `ShowBookV7` to `ShowBookV8` lightweight/custom migration assertions when reading-list attributes are introduced.
+- **Expanded Showcase Media**: Add multi-flow recordings covering Discover, Edition Details, Bookmarks, and Cross-App SSO under `Docs/Media/`.
+
+### Product & Feature Roadmap
+- **Reading Lists & Progress Shelves**: Add *Want to Read*, *Reading*, and *Finished* shelves in Core Data with cloud sync.
+- **Account-Scoped Reading Notes**: Persist personal book highlights and reading notes keyed by `currentUserUUID`.
+- **Deep-Link Work Sharing**: Support `showbook://work/<id>` links to open specific editions directly from external share targets.
