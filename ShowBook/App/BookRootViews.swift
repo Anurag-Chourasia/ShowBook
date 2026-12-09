@@ -38,11 +38,9 @@ struct CloudBookRoot: View {
         }
         .task(id: identity) {
             activatedIdentity = nil
-            userViewModel.activateCloudAccount(user: user, session: session, signOut: {
+            userViewModel.activateCloudAccount(user: user, session: session) {
                 Task { await session.signOut() }
-            }, deleteAccount: {
-                Task { await session.deleteAccount() }
-            })
+            }
             if userViewModel.isLoggedIn { activatedIdentity = identity }
         }
         .onChange(of: user) { _, newUser in

@@ -44,6 +44,19 @@ struct ShowBookTools: ViewModifier {
                 }
             }
             #endif
+            .onOpenURL { url in
+                guard environmentUserViewModel?.cloudSession != nil,
+                      case .ssoRequest = AppDeepLinkRouter.resolve(
+                          url,
+                          authenticationEnabled: AppRuntime.authenticationEnabled
+                      ) else {
+                    return
+                }
+                settingsPresented = false
+                #if DEBUG
+                developerPresented = false
+                #endif
+            }
     }
 
     private var menuContent: some View {

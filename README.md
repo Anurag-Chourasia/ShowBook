@@ -15,6 +15,9 @@ ShowBook integrates with the Open Library API to deliver debounced catalog searc
 paginated work and edition inspection, local and opt-in cloud-linked per-user bookmarks, RTL and Dynamic Type support
 (`en`, `fr`, `ar`), and offline stale-cache fallback.
 
+**Full technical guide:** [product flows, Clean Architecture + MVVM, file ownership, SPM responsibilities, SSO, and
+Showcase evidence](Docs/TechnicalOverview.md).
+
 ---
 
 ## 1. Quick Demo / Showcase Launch
@@ -135,9 +138,9 @@ ShowBook pins **9 shared Swift Packages** in [`Scripts/dependencies.json`](Scrip
 | :--- | :---: | :--- | :--- |
 | **`DesignTokensKit`** | `1.27.0` | Brand palette (`.showBook`), KeyPath spacing, typography, SF Symbols | `ShowBook/App/ShowBookApp.swift`, `ShowBook/Presentation/` |
 | **`UIComponentsKit`** | `1.13.0` | Composable `CatalogTile`, `SurfaceCard`, `StateMessage`, layout menus | `ShowBook/Presentation/Screens/` |
-| **`AuthKit`** (`AuthKit`, `AuthKitUI`, `AuthKitSupabase`) | `0.27.1` | Session management, `AppAuthGate`, `UserSettingsSheet`, Supabase adapter | `ShowBook/App/ShowBookApp.swift`, `AppDI.swift` |
+| **`AuthKit`** (`AuthKit`, `AuthKitUI`, `AuthKitSupabase`) | `0.29.1` | Session management, `AppAuthGate`, `UserSettingsSheet`, Supabase adapter | `ShowBook/App/ShowBookApp.swift`, `AppDI.swift` |
 | **`FoundationKit`** | `0.3.0` | `UnifiedLogger`, `AppClock` / `SystemClock`, `ByteCountFormatterFactory` | `ShowBook/Data/`, `ShowBook/App/` |
-| **`LocalizationKit`** | `0.12.0` | KeyPath-driven `ShowBookStrings` & `CommonStrings` (`en`, `fr`, `ar`) | `ShowBook/Presentation/` |
+| **`LocalizationKit`** | `0.13.0` | KeyPath-driven `ShowBookStrings` & `CommonStrings` (`en`, `fr`, `ar`) | `ShowBook/Presentation/` |
 | **`CommonNetworkingKit`** (`commonnetworking`) | `2.1.0` | `HTTPClient` transport, retry/backoff, redacting `HTTPLogger` | `ShowBook/Developer/AppRuntime.swift`, `ShowBook/Data/Network/` |
 | **`DeveloperProfileKit`** | `1.6.1` | Developer bio, attribution, and outbound portfolio links | `ShowBook/Developer/DeveloperSupportSectionView.swift` |
 | **`SnapshotTestKit`** | `1.1.0` | Tri-mode visual regression testing (`light`, `dark`, `accessibility`) | `ShowBookTests/PortfolioSnapshot.swift` *(test target only)* |
@@ -224,6 +227,8 @@ bash Scripts/test-all-lanes.sh
 
 ## 7. Engineering Documentation Index
 
+- **Complete Product & Architecture Guide**: [`Docs/TechnicalOverview.md`](Docs/TechnicalOverview.md) — feature
+  flows, Clean Architecture + MVVM, file scope, SPM boundaries, SSO, and Showcase evidence.
 - **Architecture & Audit**: [`Docs/ArchitectureAuditReport.md`](Docs/ArchitectureAuditReport.md) |
   [`Docs/ComponentDesign.md`](Docs/ComponentDesign.md) | [`Docs/SwiftLint.md`](Docs/SwiftLint.md) |
   [`Docs/TestLanes.md`](Docs/TestLanes.md)

@@ -30,17 +30,15 @@ struct LandingView: View {
             .sheet(isPresented: $showingAuthSheet) {
                 AppAuthGate(
                     brand: .showBook,
-                    backendFactory: appDI.authBackendFactory
+                    backendFactory: appDI.authBackendFactory,
+                    onSignedOut: { userViewModel.clearCloudAccount() }
                 ) { user, session in
-                    EmptyView()
-                        .task {
-                            userViewModel.activateCloudAccount(user: user, session: session, signOut: {
-                                Task { await session.signOut() }
-                            }, deleteAccount: {
-                                Task { await session.deleteAccount() }
-                            })
-                            showingAuthSheet = false
+                    EmptyView().task {
+                        userViewModel.activateCloudAccount(user: user, session: session) {
+                            Task { await session.signOut(); await MainActor.run { userViewModel.clearCloudAccount() } }
                         }
+                        showingAuthSheet = false
+                    }
                 }
             }
         }

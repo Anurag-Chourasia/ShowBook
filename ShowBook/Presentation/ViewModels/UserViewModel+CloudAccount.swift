@@ -19,7 +19,8 @@ extension UserViewModel {
         user: AuthUser,
         session: SessionManager? = nil,
         signOut: @escaping () -> Void,
-        deleteAccount: (() -> Void)? = nil
+        deleteAccount: (() -> Void)? = nil,
+        deleteAccountAsync: (() async -> Bool)? = nil
     ) {
         syncCloudProfile(user: user)
         cloudSession = session
@@ -53,8 +54,16 @@ extension UserViewModel {
                 try await session?.changePassword(currentPassword: current, newPassword: new, otpCode: otp)
             }
         }
+        let resolvedDeleteAsync: (() async -> Bool)? = deleteAccountAsync ?? session.map { session in
+            { [weak session] in
+                guard let session else { return false }
+                await session.deleteAccount()
+                return await MainActor.run { session.state == .unauthenticated }
+            }
+        }
         activateCloudAccount(
-            email: user.email ?? "", uuid: user.id, signOut: signOut, deleteAccount: deleteAccount
+            email: user.email ?? "", uuid: user.id, signOut: signOut,
+            deleteAccount: deleteAccount, deleteAccountAsync: resolvedDeleteAsync
         )
     }
 
@@ -77,13 +86,14 @@ extension UserViewModel {
         email: String,
         uuid: UUID,
         signOut: @escaping () -> Void,
-        deleteAccount: (() -> Void)? = nil
+        deleteAccount: (() -> Void)? = nil,
+        deleteAccountAsync: (() async -> Bool)? = nil
     ) {
         PersistenceController.invalidateBookmarkSession()
         isLoggedIn = false
         activationError = nil
         let cleanEmail = email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        pendingActivation = (cleanEmail, uuid, signOut)
+        pendingActivation = (cleanEmail, uuid, signOut, deleteAccount, deleteAccountAsync)
         do {
             try migrateIdentity(persistenceController, cleanEmail, uuid)
             // Publish a stable owner only after both migration steps commit.
@@ -96,6 +106,7 @@ extension UserViewModel {
             currentUserUUID = uuid
             cloudSignOut = signOut
             cloudDeleteAccount = deleteAccount
+            cloudDeleteAccountAsync = deleteAccountAsync
             isLoggedIn = true
             pendingActivation = nil
         } catch {
@@ -105,8 +116,13 @@ extension UserViewModel {
 
     func retryCloudActivation() {
         guard let pendingActivation else { return }
-        activateCloudAccount(email: pendingActivation.email, uuid: pendingActivation.uuid,
-                             signOut: pendingActivation.signOut)
+        activateCloudAccount(
+            email: pendingActivation.email,
+            uuid: pendingActivation.uuid,
+            signOut: pendingActivation.signOut,
+            deleteAccount: pendingActivation.deleteAccount,
+            deleteAccountAsync: pendingActivation.deleteAccountAsync
+        )
     }
 
     func abandonCloudActivation() {
@@ -122,6 +138,13 @@ extension UserViewModel {
         PersistenceController.invalidateBookmarkSession()
         cloudSignOut = nil
         cloudDeleteAccount = nil
+        cloudDeleteAccountAsync = nil
+        cloudUpdateProfile = nil
+        cloudUpdateProfileAsync = nil
+        cloudVerifyCurrentPassword = nil
+        cloudSendOTP = nil
+        cloudChangePassword = nil
+        cloudUpdatePassword = nil
         currentUserUUID = nil
         ["LoggedInUserUUID", "LoggedInUserEmail", "LoggedInUserPhone",
          "LoggedInUserFirstName", "LoggedInUserLastName"].forEach { UserDefaults.standard.removeObject(forKey: $0) }
@@ -132,23 +155,39 @@ extension UserViewModel {
         isLoggedIn = false
     }
 
+    @discardableResult
+    @MainActor
+    func deleteAccountAsync() async -> Bool {
+        if let cloudDeleteAccountAsync {
+            let succeeded = await cloudDeleteAccountAsync()
+            if succeeded {
+                clearCloudAccount()
+            }
+            return succeeded
+        }
+        PersistenceController.invalidateBookmarkSession()
+        cloudDeleteAccount?()
+        clearCloudAccount()
+        return true
+    }
+
     func deleteAccount() {
+        if cloudDeleteAccountAsync != nil {
+            Task { @MainActor [weak self] in
+                _ = await self?.deleteAccountAsync()
+            }
+            return
+        }
         PersistenceController.invalidateBookmarkSession()
         cloudDeleteAccount?()
         clearCloudAccount()
     }
 
     func logout() {
-        PersistenceController.invalidateBookmarkSession()
-        let keys = ["LoggedInUserPhone", "LoggedInUserFirstName", "LoggedInUserLastName"]
-        keys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
-        #if canImport(AuthKit)
-        cloudUser = nil
-        cloudSession = nil
-        #endif
-        if let cloudSignOut { cloudSignOut(); return }
-        currentUserUUID = nil
-        ["LoggedInUserUUID", "LoggedInUserEmail"].forEach { UserDefaults.standard.removeObject(forKey: $0) }
-        isLoggedIn = false
+        if let cloudSignOut {
+            cloudSignOut()
+            return
+        }
+        clearCloudAccount()
     }
 }
