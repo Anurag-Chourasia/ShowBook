@@ -33,6 +33,7 @@
 		620000000000000000000006 /* BookmarkRepositoryImpl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 620000000000000000000005 /* BookmarkRepositoryImpl.swift */; };
 		620000000000000000000008 /* UserPreferenceRepositoryImpl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 620000000000000000000007 /* UserPreferenceRepositoryImpl.swift */; };
 		62000000000000000000000A /* AppDI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 620000000000000000000009 /* AppDI.swift */; };
+		C10700000000000000000002 /* MacCatalystOAuthAuthBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10700000000000000000001 /* MacCatalystOAuthAuthBackend.swift */; };
 		680000000000000000000002 /* DiscoverEntities.swift in Sources */ = {isa = PBXBuildFile; fileRef = 680000000000000000000001 /* DiscoverEntities.swift */; };
 		680000000000000000000004 /* BookDetailsEntities.swift in Sources */ = {isa = PBXBuildFile; fileRef = 680000000000000000000003 /* BookDetailsEntities.swift */; };
 		680000000000000000000006 /* BookSearchRepositoryProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 680000000000000000000005 /* BookSearchRepositoryProtocol.swift */; };
@@ -161,6 +162,7 @@
 		620000000000000000000005 /* BookmarkRepositoryImpl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookmarkRepositoryImpl.swift; sourceTree = "<group>"; };
 		620000000000000000000007 /* UserPreferenceRepositoryImpl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserPreferenceRepositoryImpl.swift; sourceTree = "<group>"; };
 		620000000000000000000009 /* AppDI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDI.swift; sourceTree = "<group>"; };
+		C10700000000000000000001 /* MacCatalystOAuthAuthBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCatalystOAuthAuthBackend.swift; sourceTree = "<group>"; };
 		3403E2732C7064320063E7D0 /* Persistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Persistence.swift; sourceTree = "<group>"; };
 		3403E2762C7064320063E7D0 /* ShowBook.xcdatamodel */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcdatamodel; path = ShowBook.xcdatamodel; sourceTree = "<group>"; };
 		3403E2782C7064320063E7D0 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -350,6 +352,7 @@
 				C10100000000000000000005 /* BookRootViews.swift */,
 				C10100000000000000000007 /* StoreLoadErrorRecoveryView.swift */,
 				620000000000000000000009 /* AppDI.swift */,
+				C10700000000000000000001 /* MacCatalystOAuthAuthBackend.swift */,
 				C10600000000000000000001 /* AppDeepLinkRouter.swift */,
 				3403E2712C7064320063E7D0 /* ShowBookApp.swift */,
 			);
@@ -867,6 +870,7 @@
 				C10100000000000000000012 /* DeveloperDiagnosticsSectionView.swift in Sources */,
 				C10100000000000000000014 /* DeveloperSupportSectionView.swift in Sources */,
 				62000000000000000000000A /* AppDI.swift in Sources */,
+				C10700000000000000000002 /* MacCatalystOAuthAuthBackend.swift in Sources */,
 				620000000000000000000002 /* BookmarkRepositoryProtocol.swift in Sources */,
 				620000000000000000000004 /* UserPreferenceRepositoryProtocol.swift in Sources */,
 				620000000000000000000006 /* BookmarkRepositoryImpl.swift in Sources */,
