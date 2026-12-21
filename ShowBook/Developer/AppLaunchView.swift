@@ -16,6 +16,7 @@ struct AppLaunchView<Content: View>: View {
     @State private var authenticationEnabled = AppRuntime.authenticationEnabled
     @State private var pendingCallbackURL: URL?
     @State private var pendingSSORequestURL: URL?
+    @State private var pendingWorkID: String?
     #if DEBUG
     @State private var showingLaunchSettings = !AppRuntime.isShowcaseLaunch
     @State private var showingSettingsSheet = false
@@ -62,6 +63,15 @@ struct AppLaunchView<Content: View>: View {
             }
         }
         .onOpenURL { handleOpenURL($0) }
+        .sheet(isPresented: Binding(get: { pendingWorkID != nil }, set: { if !$0 { pendingWorkID = nil } })) {
+            if let id = pendingWorkID {
+                let target = Book(
+                    title: id, ratingsAverage: nil, ratingsCount: nil,
+                    authorName: nil, coverI: nil, image: nil, key: "/works/\(id)"
+                )
+                NavigationStack { BookDetailsView(book: target) }
+            }
+        }
         .background(DebugSettingsPresenter(isLaunchSettingsVisible: showingLaunchSettings) {
             authenticationEnabled = AppRuntime.authenticationEnabled
             configurationID = UUID()
@@ -80,6 +90,7 @@ struct AppLaunchView<Content: View>: View {
             showingSettingsSheet: &showingSettingsSheet,
             pendingCallbackURL: &pendingCallbackURL, pendingSSORequestURL: &pendingSSORequestURL,
             isAuthGateAvailable: isAuthGateAvailable,
+            onWorkDetail: { pendingWorkID = $0 },
             openURL: { openURL($0) }
         )
         #else
@@ -87,6 +98,7 @@ struct AppLaunchView<Content: View>: View {
             url, authenticationEnabled: authenticationEnabled,
             pendingCallbackURL: &pendingCallbackURL, pendingSSORequestURL: &pendingSSORequestURL,
             isAuthGateAvailable: isAuthGateAvailable,
+            onWorkDetail: { pendingWorkID = $0 },
             openURL: { openURL($0) }
         )
         #endif
