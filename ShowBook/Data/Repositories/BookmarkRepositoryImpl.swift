@@ -54,4 +54,18 @@ final class BookmarkRepositoryImpl: BookmarkRepositoryProtocol {
     func rekeyBookmarks(fromEmail: String, toUUID: UUID) throws -> Int {
         try persistenceController.rekeyBookmarks(fromEmail: fromEmail, toUUID: toUUID)
     }
+
+    func fetchBooks(on shelf: ReadingShelf) -> [Book] {
+        persistenceController.fetchBooks(on: shelf)
+    }
+
+    @discardableResult
+    func updateReadingShelf(_ shelf: ReadingShelf, for book: Book) -> Bool {
+        persistenceController.updateReadingShelf(shelf, for: book)
+    }
+
+    @discardableResult
+    func updateReadingNotes(_ notes: String?, for book: Book) -> Bool {
+        persistenceController.updateReadingNotes(notes, for: book)
+    }
 }

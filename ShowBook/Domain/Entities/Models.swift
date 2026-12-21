@@ -1,5 +1,19 @@
 import Foundation
 
+enum ReadingShelf: String, CaseIterable, Codable, Equatable, Hashable, Sendable {
+    case wantToRead
+    case reading
+    case finished
+
+    var displayTitle: String {
+        switch self {
+        case .wantToRead: return "Want to Read"
+        case .reading: return "Reading"
+        case .finished: return "Finished"
+        }
+    }
+}
+
 struct Book: Identifiable, Codable, Equatable, Hashable {
     let id = UUID()
     let title: String
@@ -9,6 +23,8 @@ struct Book: Identifiable, Codable, Equatable, Hashable {
     let coverI: Int?
     let image: Data?
     var key: String? = nil
+    var shelf: ReadingShelf = .wantToRead
+    var readingNotes: String? = nil
 
     // Missing ratings and legacy bookmark zero defaults are not real scores.
     var availableRating: (average: Double, count: Int)? {
