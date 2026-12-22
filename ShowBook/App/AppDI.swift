@@ -53,8 +53,8 @@ final class AppDI: ObservableObject {
         self.authBackendFactory = authBackendFactory
     }
 
-    static func defaultAuthBackendFactory(for brand: AuthBrand) throws -> any AuthBackend {
-        let rawBackend = try SupabaseBackendFactory.make(for: brand)
+    static func defaultAuthBackendFactory(configuration: AppAuthConfiguration) -> any AuthBackend {
+        let rawBackend = SupabaseBackendFactory.make(configuration: configuration)
         #if targetEnvironment(macCatalyst)
         return MacCatalystOAuthAuthBackend(inner: rawBackend)
         #else

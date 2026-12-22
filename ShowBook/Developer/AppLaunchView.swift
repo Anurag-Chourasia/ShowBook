@@ -46,9 +46,7 @@ struct AppLaunchView<Content: View>: View {
                 }
             } else {
                 VStack(spacing: \.zero) {
-                    if AppRuntime.isShowcaseMode {
-                        ShowcaseBadgeView { showingSettingsSheet = true }
-                    }
+                    if AppRuntime.isShowcaseMode { ShowcaseBadgeView { showingSettingsSheet = true } }
                     content(authenticationEnabled, $pendingCallbackURL, $pendingSSORequestURL).id(configurationID)
                 }
                 .sheet(isPresented: $showingSettingsSheet) {
@@ -65,16 +63,16 @@ struct AppLaunchView<Content: View>: View {
         .onOpenURL { handleOpenURL($0) }
         .sheet(isPresented: Binding(get: { pendingWorkID != nil }, set: { if !$0 { pendingWorkID = nil } })) {
             if let id = pendingWorkID {
-                let target = Book(
-                    title: id, ratingsAverage: nil, ratingsCount: nil,
-                    authorName: nil, coverI: nil, image: nil, key: "/works/\(id)"
-                )
-                NavigationStack { BookDetailsView(book: target) }
+                NavigationStack {
+                    BookDetailsView(book: Book(
+                        title: id, ratingsAverage: nil, ratingsCount: nil,
+                        authorName: nil, coverI: nil, image: nil, key: "/works/\(id)"
+                    ))
+                }
             }
         }
         .background(DebugSettingsPresenter(isLaunchSettingsVisible: showingLaunchSettings) {
-            authenticationEnabled = AppRuntime.authenticationEnabled
-            configurationID = UUID()
+            authenticationEnabled = AppRuntime.authenticationEnabled; configurationID = UUID()
         })
         #else
         content(authenticationEnabled, $pendingCallbackURL, $pendingSSORequestURL)
@@ -85,21 +83,16 @@ struct AppLaunchView<Content: View>: View {
     private func handleOpenURL(_ url: URL) {
         #if DEBUG
         AppDeepLinkRouter.handle(
-            url, authenticationEnabled: &authenticationEnabled,
-            showingLaunchSettings: &showingLaunchSettings,
-            showingSettingsSheet: &showingSettingsSheet,
-            pendingCallbackURL: &pendingCallbackURL, pendingSSORequestURL: &pendingSSORequestURL,
-            isAuthGateAvailable: isAuthGateAvailable,
-            onWorkDetail: { pendingWorkID = $0 },
-            openURL: { openURL($0) }
+            url, authenticationEnabled: &authenticationEnabled, showingLaunchSettings: &showingLaunchSettings,
+            showingSettingsSheet: &showingSettingsSheet, pendingCallbackURL: &pendingCallbackURL,
+            pendingSSORequestURL: &pendingSSORequestURL, isAuthGateAvailable: isAuthGateAvailable,
+            onWorkDetail: { pendingWorkID = $0 }, openURL: { openURL($0) }
         )
         #else
         AppDeepLinkRouter.handle(
-            url, authenticationEnabled: authenticationEnabled,
-            pendingCallbackURL: &pendingCallbackURL, pendingSSORequestURL: &pendingSSORequestURL,
-            isAuthGateAvailable: isAuthGateAvailable,
-            onWorkDetail: { pendingWorkID = $0 },
-            openURL: { openURL($0) }
+            url, authenticationEnabled: authenticationEnabled, pendingCallbackURL: &pendingCallbackURL,
+            pendingSSORequestURL: &pendingSSORequestURL, isAuthGateAvailable: isAuthGateAvailable,
+            onWorkDetail: { pendingWorkID = $0 }, openURL: { openURL($0) }
         )
         #endif
     }

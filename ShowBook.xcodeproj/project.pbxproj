@@ -11,6 +11,7 @@
 		C10500000000000000000002 /* PerformanceSignposts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10500000000000000000001 /* PerformanceSignposts.swift */; };
 		C10600000000000000000002 /* AppDeepLinkRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10600000000000000000001 /* AppDeepLinkRouter.swift */; };
 		C10600000000000000000004 /* CrossAppSSORoutingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10600000000000000000003 /* CrossAppSSORoutingTests.swift */; };
+		C10700000000000000000004 /* CrossPlatformConsistencyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10700000000000000000003 /* CrossPlatformConsistencyTests.swift */; };
 		C10100000000000000000004 /* AppDI+Factories.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10100000000000000000003 /* AppDI+Factories.swift */; };
 		C10100000000000000000006 /* BookRootViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10100000000000000000005 /* BookRootViews.swift */; };
 		C10100000000000000000008 /* StoreLoadErrorRecoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10100000000000000000007 /* StoreLoadErrorRecoveryView.swift */; };
@@ -157,6 +158,7 @@
 		3403E2712C7064320063E7D0 /* ShowBookApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShowBookApp.swift; sourceTree = "<group>"; };
 		C10600000000000000000001 /* AppDeepLinkRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDeepLinkRouter.swift; sourceTree = "<group>"; };
 		C10600000000000000000003 /* CrossAppSSORoutingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrossAppSSORoutingTests.swift; sourceTree = "<group>"; };
+		C10700000000000000000003 /* CrossPlatformConsistencyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrossPlatformConsistencyTests.swift; sourceTree = "<group>"; };
 		620000000000000000000001 /* BookmarkRepositoryProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookmarkRepositoryProtocol.swift; sourceTree = "<group>"; };
 		620000000000000000000003 /* UserPreferenceRepositoryProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserPreferenceRepositoryProtocol.swift; sourceTree = "<group>"; };
 		620000000000000000000005 /* BookmarkRepositoryImpl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookmarkRepositoryImpl.swift; sourceTree = "<group>"; };
@@ -704,6 +706,7 @@
 				C10400000000000000000027 /* UserSettingsViewTests.swift */,
 				C10500000000000000000003 /* IncidentRecoveryTests.swift */,
 				C10600000000000000000003 /* CrossAppSSORoutingTests.swift */,
+				C10700000000000000000003 /* CrossPlatformConsistencyTests.swift */,
 			);
 			path = ShowBookTests;
 			sourceTree = "<group>";
@@ -975,6 +978,7 @@
 				C10400000000000000000028 /* UserSettingsViewTests.swift in Sources */,
 				C10500000000000000000004 /* IncidentRecoveryTests.swift in Sources */,
 				C10600000000000000000004 /* CrossAppSSORoutingTests.swift in Sources */,
+				C10700000000000000000004 /* CrossPlatformConsistencyTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
