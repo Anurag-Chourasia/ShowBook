@@ -10,6 +10,7 @@ enum AppDeepLinkRoute: Equatable {
     case authCallback(URL)
     case ssoRequest(URL)
     case bounceUnavailable(URL)
+    case workDetail(String)
     case ignored
 }
 
@@ -25,6 +26,9 @@ enum AppDeepLinkRouter {
                 return .ignored
             }
             return .authCallback(url)
+        }
+        if let workID = parseWorkShareURL(url) {
+            return .workDetail(workID)
         }
         guard let request = parseIncomingSSORequest(url) else {
             return .ignored
@@ -46,6 +50,7 @@ enum AppDeepLinkRouter {
         isAuthGateAvailable: Bool = true,
         runtimeAuthenticationEnabled: Bool = AppRuntime.authenticationEnabled,
         authConfiguration: AppAuthConfiguration? = .fromBundle(),
+        onWorkDetail: ((String) -> Void)? = nil,
         openURL: (URL) -> Void
     ) {
         let wasAuthGateMounted = authenticationEnabled && !showingLaunchSettings && isAuthGateAvailable
@@ -87,6 +92,9 @@ enum AppDeepLinkRouter {
             }
         case .bounceUnavailable(let bounceURL):
             openURL(bounceURL)
+        case .workDetail(let workID):
+            showingSettingsSheet = false
+            onWorkDetail?(workID)
         case .ignored:
             break
         }
@@ -102,6 +110,7 @@ enum AppDeepLinkRouter {
         isAuthGateAvailable: Bool = true,
         runtimeAuthenticationEnabled: Bool = AppRuntime.authenticationEnabled,
         authConfiguration: AppAuthConfiguration? = .fromBundle(),
+        onWorkDetail: ((String) -> Void)? = nil,
         openURL: (URL) -> Void
     ) {
         var settingsSheet = false
@@ -198,5 +207,27 @@ enum AppDeepLinkRouter {
         ]
         guard let bounceURL = components?.url else { return .ignored }
         return .bounceUnavailable(bounceURL)
+    }
+
+    static func parseWorkShareURL(_ url: URL) -> String? {
+        guard url.scheme?.lowercased() == EcosystemAppID.showBook.scheme.lowercased(),
+              url.host?.lowercased() == "work" else {
+            return nil
+        }
+        let segments = url.pathComponents.filter { $0 != "/" && !$0.isEmpty }
+        guard segments.count == 1, let rawID = segments.first else { return nil }
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
+        guard rawID.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return nil }
+        return rawID
+    }
+
+    static func shareURL(forWorkKey key: String) -> URL? {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        let workID = trimmed.hasPrefix("/works/") ? String(trimmed.dropFirst("/works/".count)) : trimmed
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-_"))
+        guard !workID.isEmpty, workID.unicodeScalars.allSatisfy({ allowed.contains($0) }) else {
+            return nil
+        }
+        return URL(string: "\(EcosystemAppID.showBook.scheme)://work/\(workID)")
     }
 }

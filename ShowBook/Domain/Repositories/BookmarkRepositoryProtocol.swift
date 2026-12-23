@@ -19,4 +19,21 @@ protocol BookmarkRepositoryProtocol: AnyObject {
     func doesBookHaveImageData(title: String, authors: [String]?) -> Bool
     @discardableResult
     func rekeyBookmarks(fromEmail: String, toUUID: UUID) throws -> Int
+    func fetchBooks(on shelf: ReadingShelf) -> [Book]
+    @discardableResult
+    func updateReadingShelf(_ shelf: ReadingShelf, for book: Book) -> Bool
+    @discardableResult
+    func updateReadingNotes(_ notes: String?, for book: Book) -> Bool
+}
+
+extension BookmarkRepositoryProtocol {
+    func fetchBooks(on shelf: ReadingShelf) -> [Book] {
+        fetchBooks().filter { $0.shelf == shelf }
+    }
+
+    @discardableResult
+    func updateReadingShelf(_ shelf: ReadingShelf, for book: Book) -> Bool { false }
+
+    @discardableResult
+    func updateReadingNotes(_ notes: String?, for book: Book) -> Bool { false }
 }
