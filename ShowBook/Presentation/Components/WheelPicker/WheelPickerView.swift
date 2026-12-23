@@ -8,7 +8,6 @@ import DesignTokensKit
 
 import SwiftUI
 import LocalizationKit
-import CoreData
 
 struct WheelPickerView: View {
     @Binding var selectedCountryIndex: Int
@@ -28,8 +27,6 @@ struct WheelPickerView: View {
         self.persistenceController = PersistenceController.inMemory()
     }
     #endif
-
-    @Environment(\.managedObjectContext) private var viewContext
 
     var body: some View {
         VStack {
