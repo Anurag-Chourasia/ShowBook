@@ -36,7 +36,7 @@ final class AppDI: ObservableObject {
         discoverService: (any DiscoverServing)? = nil,
         networkClass: NetworkClass = NetworkClass(),
         imageDataLoader: (any ImageDataLoading)? = nil,
-        authBackendFactory: @escaping AuthBackendFactory = SupabaseBackendFactory.make
+        authBackendFactory: @escaping AuthBackendFactory = AppDI.defaultAuthBackendFactory
     ) {
         self.persistenceController = persistenceController
         self.bookmarkRepository = bookmarkRepository ?? BookmarkRepositoryImpl(
@@ -51,6 +51,15 @@ final class AppDI: ObservableObject {
         self.networkClass = networkClass
         self.imageDataLoader = imageDataLoader ?? CommonNetworkingImageDataLoading()
         self.authBackendFactory = authBackendFactory
+    }
+
+    static func defaultAuthBackendFactory(configuration: AppAuthConfiguration) -> any AuthBackend {
+        let rawBackend = SupabaseBackendFactory.make(configuration: configuration)
+        #if targetEnvironment(macCatalyst)
+        return MacCatalystOAuthAuthBackend(inner: rawBackend)
+        #else
+        return rawBackend
+        #endif
     }
 
     // MARK: - Use Cases

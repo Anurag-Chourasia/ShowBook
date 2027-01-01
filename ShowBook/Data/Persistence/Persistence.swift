@@ -115,6 +115,7 @@ class PersistenceController: ObservableObject {
 
         do {
             let results = try context.fetch(fetchRequest)
+            let isNew = results.first == nil
             let bookEntity = results.first ?? BookEntity(context: context)
             bookEntity.workKey = book.key
             bookEntity.title = book.title
@@ -126,6 +127,10 @@ class PersistenceController: ObservableObject {
             bookEntity.ownerID = currentUserUUID?.uuidString.lowercased()
             if let authorNames = book.authorName { bookEntity.authorNames = authorNames as NSObject }
             bookEntity.image = imageData
+            if isNew {
+                bookEntity.readingShelf = book.shelf.rawValue
+                if let notes = book.readingNotes { bookEntity.readingNotes = notes }
+            }
             try context.save()
             updateBooks(fetchBooks())
         } catch { persistenceLogger.log("Failed to save book: \(error.localizedDescription)", level: .error) }

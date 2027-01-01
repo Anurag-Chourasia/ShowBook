@@ -154,6 +154,100 @@ final class PersistenceRelationshipTests: XCTestCase {
         XCTAssertNil(books.first?.value(forKey: "userUUID"))
         }
     }
+
+    func testShowBookV7ToV8LightweightMigrationPreservesBooksAndAddsShelvesAndNotes() throws {
+        let momdURL = try XCTUnwrap(Bundle.main.url(forResource: "ShowBook", withExtension: "momd"))
+        let v7URL = momdURL.appendingPathComponent("ShowBookV7.mom")
+        let v7Model = try XCTUnwrap(NSManagedObjectModel(contentsOf: v7URL))
+        let v8Model = PersistenceController.managedObjectModel()
+
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("showbook-v7-v8-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let storeURL = dir.appendingPathComponent("ShowBook.sqlite")
+
+        let v7Coordinator = NSPersistentStoreCoordinator(managedObjectModel: v7Model)
+        try v7Coordinator.addPersistentStore(ofType: NSSQLiteStoreType, configurationName: nil, at: storeURL, options: nil)
+        let v7Context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
+        v7Context.persistentStoreCoordinator = v7Coordinator
+        let book = NSEntityDescription.insertNewObject(forEntityName: "BookEntity", into: v7Context)
+        book.setValue("Dune", forKey: "title")
+        book.setValue("/works/OL893415W", forKey: "workKey")
+        try v7Context.save()
+        if let store = v7Coordinator.persistentStores.first {
+            try v7Coordinator.remove(store)
+        }
+
+        let v8Coordinator = NSPersistentStoreCoordinator(managedObjectModel: v8Model)
+        let options = [
+            NSMigratePersistentStoresAutomaticallyOption: true,
+            NSInferMappingModelAutomaticallyOption: true
+        ]
+        try v8Coordinator.addPersistentStore(ofType: NSSQLiteStoreType, configurationName: nil, at: storeURL, options: options)
+        let v8Context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
+        v8Context.persistentStoreCoordinator = v8Coordinator
+        let migrated = try v8Context.fetch(NSFetchRequest<NSManagedObject>(entityName: "BookEntity"))
+        XCTAssertEqual(migrated.count, 1)
+        XCTAssertEqual(migrated.first?.value(forKey: "title") as? String, "Dune")
+        XCTAssertEqual(migrated.first?.value(forKey: "workKey") as? String, "/works/OL893415W")
+        XCTAssertEqual(migrated.first?.value(forKey: "readingShelf") as? String, ReadingShelf.wantToRead.rawValue)
+        XCTAssertNil(migrated.first?.value(forKey: "readingNotes"))
+    }
+
+    func testReadingShelvesAndAccountScopedNotesIsolation() {
+        defer {
+            UserDefaults.standard.removeObject(forKey: "LoggedInUserUUID")
+            UserDefaults.standard.removeObject(forKey: "LoggedInUserEmail")
+        }
+        let persistence = PersistenceController.inMemory()
+        let repo = BookmarkRepositoryImpl(persistenceController: persistence)
+        let userA = UUID()
+        let userB = UUID()
+
+        UserDefaults.standard.set(userA.uuidString, forKey: "LoggedInUserUUID")
+        UserDefaults.standard.set("a@example.com", forKey: "LoggedInUserEmail")
+        let book = Book(
+            title: "Clean Architecture",
+            ratingsAverage: 4.7,
+            ratingsCount: 42,
+            authorName: ["Robert C. Martin"],
+            coverI: 123,
+            image: nil,
+            key: "/works/OL1W",
+            shelf: .wantToRead,
+            readingNotes: "Chapter 1 notes"
+        )
+        repo.saveBook(book, imageData: nil)
+        XCTAssertEqual(repo.fetchBooks(on: .wantToRead).count, 1)
+        XCTAssertTrue(repo.updateReadingShelf(.reading, for: book))
+        XCTAssertTrue(repo.updateReadingNotes("Updated highlight", for: book))
+        let readingBooks = repo.fetchBooks(on: .reading)
+        XCTAssertEqual(readingBooks.count, 1)
+        XCTAssertEqual(readingBooks.first?.readingNotes, "Updated highlight")
+        XCTAssertEqual(ReadingShelf.reading.displayTitle, "Reading")
+        XCTAssertEqual(ReadingShelf.wantToRead.displayTitle, "Want to Read")
+        XCTAssertEqual(ReadingShelf.finished.displayTitle, "Finished")
+
+        // Re-saving catalog metadata must preserve existing shelf and notes.
+        let catalogRefresh = Book(
+            title: "Clean Architecture",
+            ratingsAverage: 4.9,
+            ratingsCount: 99,
+            authorName: ["Robert C. Martin"],
+            coverI: 123,
+            image: nil,
+            key: "/works/OL1W"
+        )
+        repo.saveBook(catalogRefresh, imageData: nil)
+        let afterRefresh = repo.fetchBooks(on: .reading)
+        XCTAssertEqual(afterRefresh.count, 1)
+        XCTAssertEqual(afterRefresh.first?.readingNotes, "Updated highlight")
+
+        UserDefaults.standard.set(userB.uuidString, forKey: "LoggedInUserUUID")
+        UserDefaults.standard.set("b@example.com", forKey: "LoggedInUserEmail")
+        XCTAssertTrue(repo.fetchBooks(on: .reading).isEmpty)
+        XCTAssertFalse(repo.updateReadingNotes("Unauthorized overwrite", for: book))
+    }
 }
 
 final class BookmarkUUIDMigrationTests: XCTestCase {

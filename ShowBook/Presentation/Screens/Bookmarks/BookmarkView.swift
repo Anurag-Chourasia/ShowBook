@@ -7,12 +7,10 @@
 
 import SwiftUI
 import LocalizationKit
-import CoreData
 import UIComponentsKit
 import DesignTokensKit
 
 struct BookmarkView: View {
-    @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.presentationMode) var presentationMode
 
     @StateObject private var viewModel: BookmarkViewModel

@@ -427,4 +427,45 @@ final class CrossAppSSORoutingTests: XCTestCase {
         XCTAssertNil(viewModel.cloudUpdateProfileAsync)
         XCTAssertNil(UserDefaults.standard.string(forKey: "LoggedInUserFirstName"))
     }
+
+    func testWorkShareDeepLinkRoutingAndShareURLGeneration() {
+        let validURL = URL(string: "showbook://work/OL893415W")!
+        XCTAssertEqual(
+            AppDeepLinkRouter.resolve(validURL, authenticationEnabled: false, authConfiguration: nil),
+            .workDetail("OL893415W")
+        )
+        XCTAssertEqual(
+            AppDeepLinkRouter.shareURL(forWorkKey: "/works/OL893415W"),
+            validURL
+        )
+        XCTAssertEqual(
+            AppDeepLinkRouter.shareURL(forWorkKey: "OL893415W"),
+            validURL
+        )
+        let invalidTraversal = URL(string: "showbook://work/../secret")!
+        XCTAssertEqual(
+            AppDeepLinkRouter.resolve(invalidTraversal, authenticationEnabled: true, authConfiguration: nil),
+            .ignored
+        )
+        XCTAssertNil(AppDeepLinkRouter.shareURL(forWorkKey: "bad/path"))
+
+        var enabled = true
+        var launchSettings = false
+        var settingsSheet = true
+        var pendingCB: URL?
+        var pendingSSO: URL?
+        var routedWorkID: String?
+        AppDeepLinkRouter.handle(
+            validURL,
+            authenticationEnabled: &enabled,
+            showingLaunchSettings: &launchSettings,
+            showingSettingsSheet: &settingsSheet,
+            pendingCallbackURL: &pendingCB,
+            pendingSSORequestURL: &pendingSSO,
+            onWorkDetail: { routedWorkID = $0 },
+            openURL: { _ in }
+        )
+        XCTAssertEqual(routedWorkID, "OL893415W")
+        XCTAssertFalse(settingsSheet)
+    }
 }
